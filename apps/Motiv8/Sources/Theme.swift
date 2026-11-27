@@ -37,6 +37,18 @@ enum Palette {
     }
 }
 
+/// Light / Dark / System. Set on NSApp rather than with SwiftUI's preferredColorScheme:
+/// returning that modifier to nil leaves windows stuck on the last forced scheme.
+enum AppAppearance {
+    @MainActor static func apply(_ value: String) {
+        switch value {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp.appearance = nil   // follow macOS, including Auto switching
+        }
+    }
+}
+
 enum Radius {
     static let control: CGFloat = 6
 }

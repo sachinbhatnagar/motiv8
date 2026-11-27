@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if SnapshotRunner.outputDir != nil { return }
         #endif
+        AppAppearance.apply(UserDefaults.standard.string(forKey: "appearance") ?? "system")
         AppModel.shared.start()
         _ = Updater.shared
         HotkeyCenter.shared.install()

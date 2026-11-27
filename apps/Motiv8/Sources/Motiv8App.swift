@@ -22,7 +22,7 @@ struct Motiv8App: App {
         MenuBarExtra {
             PopoverView()
                 .environment(model)
-                .preferredColorScheme(scheme)
+                .onChange(of: appearance, initial: true) { AppAppearance.apply(appearance) }
         } label: {
             // Menu-bar glyph doubles as a mute indicator.
             Image(nsImage: model.device?.isMuted == true ? MenuBarIcon.muted : MenuBarIcon.live)
@@ -32,19 +32,11 @@ struct Motiv8App: App {
         Window("Motiv8", id: "main") {
             MainWindowView()
                 .environment(model)
-                .preferredColorScheme(scheme)
+                .onChange(of: appearance, initial: true) { AppAppearance.apply(appearance) }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 760)
         // Menu-bar apps start windowless; `-showWindow` opens it (dev and first run).
         .defaultLaunchBehavior(CommandLine.arguments.contains("-showWindow") ? .presented : .suppressed)
-    }
-
-    private var scheme: ColorScheme? {
-        switch appearance {
-        case "light": .light
-        case "dark": .dark
-        default: nil
-        }
     }
 }
