@@ -103,9 +103,46 @@ impl SimulatedMv7 {
             (key, []) if self.values.contains_key(key) => {
                 vec![format!("{key}={}", self.values[key])]
             }
+            ("bootDSP", _) => vec!["dspBooted".into()],
+            // Auto Level owns the gain: the real device answers `Locked`.
+            ("inputGain", [_]) if self.value("dspMode") != Some("1") => vec!["Locked".into()],
+            ("inputGain", [value]) => {
+                // Rounds down to the 1.5 dB grid and clamps to 0..=36. A value
+                // that rounds to the current gain without being exact fails.
+                let Ok(db) = value.parse::<f32>() else {
+                    return vec!["[Failed]".into()];
+                };
+                let grid = ((db / 1.5).floor() * 1.5).clamp(0.0, 36.0);
+                let current: f32 = self.values["inputGain"]
+                    .trim_end_matches("dB")
+                    .parse()
+                    .unwrap_or(-1.0);
+                if grid == current && db != current {
+                    return vec!["[Failed]".into()];
+                }
+                let text = if grid.fract() == 0.0 {
+                    format!("{grid:.0}dB")
+                } else {
+                    format!("{grid:.2}dB")
+                };
+                self.values.insert("inputGain".into(), text);
+                vec![format!("inputGain={}", self.values["inputGain"])]
+            }
+            ("volume", [value]) => {
+                let Ok(db) = value.parse::<f32>() else {
+                    return vec!["[Failed]".into()];
+                };
+                let v = (db.trunc() as i16).clamp(-20, 0);
+                self.values.insert("volume".into(), format!("{v}dB"));
+                vec![format!("volume={v}dB")]
+            }
             (key, [value]) if self.values.contains_key(key) => {
-                let stored = if self.values[key].ends_with("dB") {
-                    format!("{value}dB")
+                let current = &self.values[key];
+                let stored = if current == "on" || current == "off" {
+                    if *value != "on" && *value != "off" {
+                        return vec!["[Failed]".into()];
+                    }
+                    value.to_string()
                 } else {
                     value.to_string()
                 };
@@ -189,7 +226,18 @@ mod tests {
         let mut sim = SimulatedMv7::default();
         assert_eq!(sim.handle("micMute on"), vec!["micMute=on"]);
         assert_eq!(sim.handle("micMute"), vec!["micMute=on"]);
+        // Captured state is Auto Level, so gain is locked until Manual mode.
+        assert_eq!(sim.handle("inputGain 30"), vec!["Locked"]);
+        assert_eq!(sim.handle("dspMode 1"), vec!["dspMode=1"]);
         assert_eq!(sim.handle("inputGain 30"), vec!["inputGain=30dB"]);
+        // Grid behaviour observed on hardware (pkg 1.2.19).
+        assert_eq!(sim.handle("inputGain 26"), vec!["inputGain=25.50dB"]);
+        assert_eq!(sim.handle("inputGain 26.9"), vec!["[Failed]"]);
+        assert_eq!(sim.handle("inputGain 37"), vec!["inputGain=36dB"]);
+        assert_eq!(sim.handle("volume -30"), vec!["volume=-20dB"]);
+        assert_eq!(sim.handle("volume -5.5"), vec!["volume=-5dB"]);
+        assert_eq!(sim.handle("dimMode maybe"), vec!["[Failed]"]);
+        assert_eq!(sim.handle("bootDSP C"), vec!["dspBooted"]);
         assert_eq!(
             sim.handle("setBlock 31 00000002"),
             vec!["block 31 00000002"]

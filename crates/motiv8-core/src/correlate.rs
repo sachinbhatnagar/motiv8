@@ -48,7 +48,8 @@ impl Command {
             ]),
             ("getSampleRate", Some("in")) => Expectation::Key("inRate".into()),
             ("getSampleRate", Some("out")) => Expectation::Key("outRate".into()),
-            ("getSN" | "identify" | "help", _) => Expectation::NextLine,
+            // `bootDSP C` answers a bare `dspBooted` (or `isBooting`).
+            ("getSN" | "identify" | "help" | "bootDSP", _) => Expectation::NextLine,
             // Reads (`micMute`) and writes (`micMute on`) both answer `micMute=...`.
             (name, _) => Expectation::Key(name.to_string()),
         };
@@ -71,7 +72,7 @@ impl Command {
             // An unknown-command error names the command it rejects.
             (_, Reply::Error(DeviceError::NoSuchCommand(name))) => name == self.name(),
             // A nameless rejection goes to the oldest pending command (asked first).
-            (_, Reply::Error(DeviceError::Rejected(_))) => true,
+            (_, Reply::Error(DeviceError::Rejected(_) | DeviceError::Locked)) => true,
             (Expectation::Key(k), Reply::Value { key, .. }) => key == k,
             (Expectation::AllKeys(keys), Reply::Value { key, .. }) => keys.contains(key),
             // `block <id> Not valid` is still this block's answer.

@@ -122,9 +122,21 @@ Device: pkg `1.2.19`, DSP `0.0.5.22`, FW `0.0.52.0`, `interfaceId=0.3.0`.
 - **[O]** `identify` replies `OK`. Mute/lock/dim/meter state identical before and after. LEDs blink (confirmed by eye by the user).
 - **[O]** Not every reply is `key=value` (`getSN`, `identify`): the parser must correlate by pending command, not only by key.
 
-## 10. Open questions (remaining)
+## 10. Write path (Phase 2 hardware-in-the-loop, 2026-11-27)
 
-1. Confirm 64-byte framing and that macOS needs no report ID with a current `hidapi`.
-2. Exact `inputGain` range/step on current firmware (model fields `inputGainMin/Max/Step` exist).
-3. Whether `help` lists commands MOTIV never used (e.g. a level-meter stream).
-4. Whether the touch-panel push messages arrive without `bootDSP C`.
+All verified on the user's MV7 (pkg 1.2.19); every test restored the mic, confirmed by a before/after `motiv8 status` diff.
+
+- **[O]** Writes echo the new value: `micMute on` -> `micMute=on`, `setBlock 31 00000002` -> `block 31 00000002`. Writing the current value is accepted.
+- **[O]** All six Auto Level `dspMode` values, every EQ/compressor option, the limiter, monitor mix, headphone volume, LED dim/meter and panel lock round-trip.
+- **[O]** `inputGain` while in Auto Level replies **`Locked`**: Auto Level owns the gain. Manual mode (`dspMode 1`) unlocks it.
+- **[O]** Gain grid: **0..36 dB in 1.5 dB steps**. Off-grid values round **down** (`26` -> `25.50dB`, `33.7` -> `33dB`), out-of-range values clamp (`37` -> `36dB`, `-1` -> `0dB`). A value that rounds to the *current* gain without being exactly it replies `[Failed]` (e.g. `28` at 27 dB). A `dB` suffix is rejected. Replies use `27dB` / `25.50dB`.
+- **[O]** Headphone `volume`: **-20..0 dB**, 1 dB steps, clamped, decimals truncated (`-5.5` -> `-5dB`).
+- **[O]** Malformed values reply `[Failed]` (e.g. `dimMode maybe`).
+- **[O]** `bootDSP C` replies `dspBooted`. **Touch-panel pushes only arrive after `bootDSP C`**: before it, mute taps produce nothing; after it, the control interface pushes `micMute=on` / `micMute=off`. The consumer-control interface (page `0x000C`) stayed silent.
+- **[?]** Swiping the touch panel visibly changes the LEDs but pushed nothing, and `inputGain`, `volume` and block `22` read back unchanged (Auto Level mode). What the swipe adjusts in Auto Level is unknown. If it changes something unreported, the app should re-poll a few values while visible.
+
+## 11. Open questions (remaining)
+
+1. What a panel swipe changes in Auto Level vs Manual mode, and whether Manual-mode gain swipes are pushed.
+2. Meaning of blocks `21` (ALC, `3B9E252E` in Far/Natural) and `34` (tracks Auto Level position/tone) for display purposes.
+3. Whether `meterMode`/`dimMode` pushes exist (no panel control for them observed).

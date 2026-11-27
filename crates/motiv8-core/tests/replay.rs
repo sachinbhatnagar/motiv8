@@ -2,7 +2,7 @@
 //! raw reports and flow through framing, parsing, correlation and the state cache.
 
 use motiv8_core::correlate::{Command, Correlator, Routed};
-use motiv8_core::device::{Mode, MonitorMix, Mv7State, Position, Tone};
+use motiv8_core::device::{Gain, Mode, MonitorMix, Mv7State, Position, Tone};
 use motiv8_core::protocol::{LineFramer, encode_command, parse_line};
 use motiv8_core::sim::{MV7_TRANSCRIPT, SimTransport, parse_transcript};
 use motiv8_core::transport::Transport;
@@ -53,7 +53,7 @@ fn every_captured_command_completes_without_stray_pushes() {
     assert_eq!(c.in_flight(), 0, "requests left waiting");
 
     assert_eq!(state.pkg_version.as_deref(), Some("1.2.19"));
-    assert_eq!(state.input_gain_db, Some(27));
+    assert_eq!(state.input_gain, Gain::from_steps(18));
     assert_eq!(state.headphone_volume_db, Some(-5));
     assert_eq!(
         state.mode,

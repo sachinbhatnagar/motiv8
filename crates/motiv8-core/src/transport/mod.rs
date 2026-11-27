@@ -16,3 +16,5 @@ pub trait Transport: Send {
     /// Reads one input report, or `Ok(None)` if none arrived within `timeout`.
     fn read_report(&mut self, timeout: Duration) -> io::Result<Option<Report>>;
 }
+
+pub mod hid;

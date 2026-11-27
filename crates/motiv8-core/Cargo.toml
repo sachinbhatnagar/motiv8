@@ -7,4 +7,9 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+hidapi = { version = "2.6.7", features = ["macos-shared-device"] }
 thiserror = "2.0.21"
+
+[features]
+# Hardware-in-the-loop tests; needs a connected MV7.
+hil = []

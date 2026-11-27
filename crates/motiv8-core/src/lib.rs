@@ -8,6 +8,7 @@ pub mod device;
 pub mod manager;
 pub mod presets;
 pub mod protocol;
+pub mod session;
 pub mod sim;
 pub mod transport;
 

@@ -216,6 +216,61 @@ impl MonitorMix {
     }
 }
 
+/// Manual-mode mic gain: 0..=36 dB in 1.5 dB steps (verified on hardware).
+///
+/// The device rounds other values down to the grid and answers `[Failed]` when
+/// the rounded value equals the current gain, so Motiv8 only sends grid values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Gain(u8);
+
+impl Gain {
+    pub const STEP_DB: f32 = 1.5;
+    pub const MAX_STEPS: u8 = 24;
+    pub const MIN: Gain = Gain(0);
+    pub const MAX: Gain = Gain(Self::MAX_STEPS);
+
+    pub fn from_steps(steps: u8) -> Option<Self> {
+        (steps <= Self::MAX_STEPS).then_some(Self(steps))
+    }
+    /// Nearest grid value, clamped to the valid range.
+    pub fn nearest(db: f32) -> Self {
+        let steps = (db / Self::STEP_DB)
+            .round()
+            .clamp(0.0, Self::MAX_STEPS as f32);
+        Self(steps as u8)
+    }
+    pub fn steps(self) -> u8 {
+        self.0
+    }
+    pub fn db(self) -> f32 {
+        self.0 as f32 * Self::STEP_DB
+    }
+    /// Value as the device accepts it: `27` or `25.5`.
+    pub fn command_value(self) -> String {
+        let db = self.db();
+        if db.fract() == 0.0 {
+            format!("{db:.0}")
+        } else {
+            format!("{db:.1}")
+        }
+    }
+    /// Parses a reply value such as `27dB` or `25.50dB`.
+    pub fn from_reply(value: &str) -> Option<Self> {
+        let db: f32 = value.trim().trim_end_matches("dB").parse().ok()?;
+        let g = Self::nearest(db);
+        ((g.db() - db).abs() < 0.01).then_some(g)
+    }
+}
+
+impl std::fmt::Display for Gain {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} dB", self.command_value())
+    }
+}
+
+/// Headphone volume range in dB (1 dB steps, verified on hardware).
+pub const HEADPHONE_VOLUME_DB: std::ops::RangeInclusive<i16> = -20..=0;
+
 /// Last known device state. `None` means "not read yet".
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Mv7State {
@@ -225,7 +280,7 @@ pub struct Mv7State {
     pub serial: Option<String>,
     pub interface_id: Option<String>,
     pub mic_mute: Option<bool>,
-    pub input_gain_db: Option<i16>,
+    pub input_gain: Option<Gain>,
     pub headphone_volume_db: Option<i16>,
     pub mode: Option<Mode>,
     pub panel_lock: Option<bool>,
@@ -270,7 +325,7 @@ impl Mv7State {
                     "meterMode" => self.led_meter = on_off(v).or(self.led_meter),
                     "dimMode" => self.led_dim = on_off(v).or(self.led_dim),
                     "rateMismatch" => self.rate_mismatch = on_off(v).or(self.rate_mismatch),
-                    "inputGain" => self.input_gain_db = parse_db(v).or(self.input_gain_db),
+                    "inputGain" => self.input_gain = Gain::from_reply(v).or(self.input_gain),
                     "volume" => self.headphone_volume_db = parse_db(v).or(self.headphone_volume_db),
                     "dspMode" => {
                         self.mode = v.parse().ok().and_then(Mode::from_dsp_mode).or(self.mode)
@@ -311,7 +366,7 @@ impl Mv7State {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Setting {
     MicMute(bool),
-    InputGainDb(i16),
+    InputGain(Gain),
     HeadphoneVolumeDb(i16),
     Mode(Mode),
     PanelLock(bool),
@@ -328,7 +383,7 @@ impl Setting {
         let oo = |b: bool| if b { "on" } else { "off" };
         match *self {
             Setting::MicMute(b) => format!("micMute {}", oo(b)),
-            Setting::InputGainDb(db) => format!("inputGain {db}"),
+            Setting::InputGain(g) => format!("inputGain {}", g.command_value()),
             Setting::HeadphoneVolumeDb(db) => format!("volume {db}"),
             Setting::Mode(m) => format!("dspMode {}", m.to_dsp_mode()),
             Setting::PanelLock(b) => format!("lock {}", oo(b)),
@@ -376,7 +431,14 @@ mod tests {
     #[test]
     fn setting_commands_match_motiv() {
         assert_eq!(Setting::MicMute(true).command(), "micMute on");
-        assert_eq!(Setting::InputGainDb(30).command(), "inputGain 30");
+        assert_eq!(
+            Setting::InputGain(Gain::nearest(30.0)).command(),
+            "inputGain 30"
+        );
+        assert_eq!(
+            Setting::InputGain(Gain::nearest(25.4)).command(),
+            "inputGain 25.5"
+        );
         assert_eq!(
             Setting::Eq(Eq::PresenceBoost).command(),
             "setBlock 31 00000002"
@@ -407,9 +469,135 @@ mod tests {
         s.apply(&parse_line("block 22 002026F3004026E7"));
         s.apply(&parse_line("dspMode=1"));
         assert_eq!(s.mic_mute, Some(false));
-        assert_eq!(s.input_gain_db, Some(27));
+        assert_eq!(s.input_gain, Gain::from_steps(18));
+        s.apply(&parse_line("inputGain=25.50dB"));
+        assert_eq!(s.input_gain.map(Gain::db), Some(25.5));
         assert_eq!(s.limiter, Some(true));
         assert_eq!(s.monitor_mix, Some(MonitorMix::MIDPOINT));
         assert!(s.dynamics_editable());
+    }
+}
+
+/// Names accepted by [`parse_setting`], shared by the CLI, URL scheme and Shortcuts.
+pub const SETTING_NAMES: &[(&str, &str)] = &[
+    ("mute", "on | off"),
+    ("gain", "0..36 dB in 1.5 dB steps (Manual mode only)"),
+    ("volume", "headphone -20..0 dB"),
+    (
+        "mode",
+        "manual | near-natural | near-dark | near-bright | far-natural | far-dark | far-bright",
+    ),
+    ("lock", "on | off (touch panel)"),
+    ("meter", "on | off (LED live meter)"),
+    ("dim", "on | off (LED dimming)"),
+    ("eq", "flat | high-pass | presence | high-pass-presence"),
+    ("compressor", "off | light | medium | heavy"),
+    ("limiter", "on | off"),
+    ("mix", "0..26 (0 = all mic, 13 = mid, 26 = all playback)"),
+];
+
+/// Parses a human setting such as `("mode", "far-dark")` or `("mix", "13")`.
+pub fn parse_setting(name: &str, value: &str) -> Result<Setting, String> {
+    let value = value.trim().to_ascii_lowercase();
+    let flag = || match value.as_str() {
+        "on" | "true" | "yes" | "1" => Ok(true),
+        "off" | "false" | "no" | "0" => Ok(false),
+        _ => Err(format!("expected on or off, got {value:?}")),
+    };
+    let db = || {
+        value
+            .trim_end_matches("db")
+            .trim()
+            .parse::<f32>()
+            .map_err(|_| format!("expected a number of dB, got {value:?}"))
+    };
+    Ok(match name.to_ascii_lowercase().as_str() {
+        "mute" => Setting::MicMute(flag()?),
+        "gain" => Setting::InputGain(Gain::nearest(db()?)),
+        "volume" => Setting::HeadphoneVolumeDb(
+            (db()?.round() as i16).clamp(*HEADPHONE_VOLUME_DB.start(), *HEADPHONE_VOLUME_DB.end()),
+        ),
+        "lock" => Setting::PanelLock(flag()?),
+        "meter" => Setting::LedMeter(flag()?),
+        "dim" => Setting::LedDim(flag()?),
+        "limiter" => Setting::Limiter(flag()?),
+        "mode" => Setting::Mode(match value.as_str() {
+            "manual" => Mode::Manual,
+            auto => {
+                let (pos, tone) = auto
+                    .split_once('-')
+                    .ok_or(format!("unknown mode {auto:?}"))?;
+                let position = match pos {
+                    "near" => Position::Near,
+                    "far" => Position::Far,
+                    _ => return Err(format!("unknown position {pos:?}")),
+                };
+                let tone = match tone {
+                    "dark" => Tone::Dark,
+                    "natural" => Tone::Natural,
+                    "bright" => Tone::Bright,
+                    _ => return Err(format!("unknown tone {tone:?}")),
+                };
+                Mode::AutoLevel { position, tone }
+            }
+        }),
+        "eq" => Setting::Eq(match value.as_str() {
+            "flat" => Eq::Flat,
+            "high-pass" => Eq::HighPass,
+            "presence" => Eq::PresenceBoost,
+            "high-pass-presence" => Eq::HighPassAndPresenceBoost,
+            _ => return Err(format!("unknown eq {value:?}")),
+        }),
+        "compressor" => Setting::Compressor(match value.as_str() {
+            "off" => Compressor::Off,
+            "light" => Compressor::Light,
+            "medium" => Compressor::Medium,
+            "heavy" => Compressor::Heavy,
+            _ => return Err(format!("unknown compressor {value:?}")),
+        }),
+        "mix" => Setting::MonitorMix(
+            value
+                .parse()
+                .ok()
+                .and_then(MonitorMix::new)
+                .ok_or(format!("mix must be 0..=26, got {value:?}"))?,
+        ),
+        other => return Err(format!("unknown setting {other:?}")),
+    })
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::*;
+
+    #[test]
+    fn parses_human_settings() {
+        assert_eq!(parse_setting("mute", "on"), Ok(Setting::MicMute(true)));
+        assert_eq!(
+            parse_setting("gain", "30dB"),
+            Ok(Setting::InputGain(Gain::nearest(30.0)))
+        );
+        assert_eq!(
+            parse_setting("gain", "26"),
+            Ok(Setting::InputGain(Gain::nearest(25.5)))
+        );
+        assert_eq!(
+            parse_setting("volume", "-40"),
+            Ok(Setting::HeadphoneVolumeDb(-20))
+        );
+        assert_eq!(
+            parse_setting("mode", "Far-Dark"),
+            Ok(Setting::Mode(Mode::AutoLevel {
+                position: Position::Far,
+                tone: Tone::Dark
+            }))
+        );
+        assert_eq!(
+            parse_setting("mix", "13"),
+            Ok(Setting::MonitorMix(MonitorMix::MIDPOINT))
+        );
+        assert!(parse_setting("mix", "27").is_err());
+        assert!(parse_setting("eq", "loud").is_err());
+        assert!(parse_setting("bogus", "1").is_err());
     }
 }

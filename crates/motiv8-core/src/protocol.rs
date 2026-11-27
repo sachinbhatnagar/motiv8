@@ -8,7 +8,7 @@ use crate::REPORT_LEN;
 use thiserror::Error;
 
 /// Problems building a command before it reaches the device.
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum ProtocolError {
     #[error("command is {0} bytes, the maximum is {REPORT_LEN}")]
     CommandTooLong(usize),
@@ -78,8 +78,12 @@ impl LineFramer {
 pub enum DeviceError {
     /// `No such command: <name>`
     NoSuchCommand(String),
-    /// A bare "not valid" / `[failed]` style rejection not tied to a block.
+    /// A bare "not valid" / `[Failed]` style rejection not tied to a block
+    /// (e.g. an out-of-range or malformed value).
     Rejected(String),
+    /// `Locked`: the setting can't change right now. Seen for `inputGain`
+    /// while Auto Level owns the gain, and by MOTIV when the panel is locked.
+    Locked,
 }
 
 /// Payload of a `block <ID> ...` reply.
@@ -129,6 +133,9 @@ pub fn parse_line(line: &str) -> Reply {
             };
             return Reply::Block { id, data };
         }
+    }
+    if line == "Locked" {
+        return Reply::Error(DeviceError::Locked);
     }
     let lower = line.to_ascii_lowercase();
     if lower.starts_with("no such command") {
@@ -233,6 +240,12 @@ mod tests {
             }
         );
         assert_eq!(parse_line("OK"), Reply::Ok);
+        assert_eq!(parse_line("Locked"), Reply::Error(DeviceError::Locked));
+        assert!(matches!(
+            parse_line("[Failed]"),
+            Reply::Error(DeviceError::Rejected(_))
+        ));
+        assert_eq!(parse_line("dspBooted"), Reply::Text("dspBooted".into()));
         assert_eq!(
             parse_line("No such command: bogusCmd"),
             Reply::Error(DeviceError::NoSuchCommand("bogusCmd".into()))
