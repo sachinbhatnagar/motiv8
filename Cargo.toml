@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/motiv8-core", "crates/motiv8-ffi", "crates/motiv8-cli", "crates/uniffi-bindgen"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/sachinbhatnagar/motiv8"
+rust-version = "1.85"
+
+
+
+[profile.release]
+# codegen-units = 1 is avoided: with Xcode 27's ld it yields host proc-macro
+# dylibs that fail to load ("mis-aligned LINKEDIT string pool").
+lto = "thin"

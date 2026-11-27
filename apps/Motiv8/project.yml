@@ -1,0 +1,46 @@
+name: Motiv8
+options:
+  bundleIdPrefix: io.github.sachinbhatnagar
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Motiv8:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Resources
+      - path: Generated/motiv8_ffi.swift
+        optional: true
+    dependencies:
+      - framework: ../../build/Motiv8Core.xcframework
+        embed: false
+    preBuildScripts:
+      - name: Build Rust core
+        script: |
+          if [ "$CONFIGURATION" = "Release" ]; then export MOTIV8_PROFILE=release; else export MOTIV8_PROFILE=debug; fi
+          "$SRCROOT/../../scripts/build-core.sh"
+        basedOnDependencyAnalysis: false
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Motiv8
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.music
+        NSMicrophoneUsageDescription: Motiv8 reads your microphone's input level to show the live level meter. Audio never leaves your Mac.
+        NSHumanReadableCopyright: Copyright (c) 2026 Sachin Bhatnagar. MIT License.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.sachinbhatnagar.motiv8
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO

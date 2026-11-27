@@ -1,0 +1,15 @@
+# Rust
+/target/
+
+# Build outputs (XCFramework, DerivedData, generated bindings)
+/build/
+/apps/Motiv8/Generated/
+
+# Xcode project is generated from apps/Motiv8/project.yml by XcodeGen
+/apps/Motiv8/*.xcodeproj/
+xcuserdata/
+*.xcuserstate
+
+# macOS / tooling
+.DS_Store
+codedb.snapshot
