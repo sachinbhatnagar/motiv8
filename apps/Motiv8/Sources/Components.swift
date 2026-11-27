@@ -67,57 +67,67 @@ struct LEDLadder: View {
     }
 }
 
-/// Thin rail, square thumb, tick marks. Snaps to integer steps.
+/// Thin rail, square thumb, tick marks. The thumb follows the pointer
+/// continuously; values snap to hardware steps and stream out while dragging.
 struct PosterSlider: View {
     let value: Int
     let range: ClosedRange<Int>
     var ticks: [Int] = []
     var isEnabled = true
-    let onCommit: (Int) -> Void
+    /// Called with each new step while dragging and once more on release.
+    let onChange: (Int) -> Void
 
-    @State private var dragValue: Int?
+    @State private var dragFraction: Double?
+    @State private var lastSent: Int?
+
+    private var span: Double { Double(max(range.upperBound - range.lowerBound, 1)) }
+    private var valueFraction: Double { Double(value - range.lowerBound) / span }
 
     var body: some View {
         GeometryReader { geo in
-            let shown = dragValue ?? value
-            let span = Double(range.upperBound - range.lowerBound)
-            let frac = span == 0 ? 0 : Double(shown - range.lowerBound) / span
-            let x = geo.size.width * frac
+            let width = max(geo.size.width, 1)
+            let frac = dragFraction ?? valueFraction
+            let x = width * frac
             ZStack(alignment: .leading) {
                 Rectangle().fill(Palette.ledOff).frame(height: 2)
                 Rectangle().fill(Palette.live).frame(width: x, height: 2)
                 ForEach(ticks, id: \.self) { t in
                     Rectangle().fill(Palette.seam).frame(width: 1, height: 10)
-                        .offset(x: geo.size.width * Double(t - range.lowerBound) / max(span, 1))
+                        .offset(x: width * Double(t - range.lowerBound) / span)
                 }
                 RoundedRectangle(cornerRadius: 2).fill(Palette.ink)
-                    .frame(width: 12, height: 14)
+                    .frame(width: 12, height: 16)
+                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                    .scaleEffect(dragFraction == nil ? 1 : 1.15)
                     .offset(x: x - 6)
             }
-            .frame(height: 16)
+            .frame(height: 24)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { g in dragValue = step(at: g.location.x, width: geo.size.width) }
-                .onEnded { g in
-                    let v = step(at: g.location.x, width: geo.size.width)
-                    dragValue = nil
-                    if v != value { onCommit(v) }
+            .highPriorityGesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                .onChanged { g in
+                    let f = min(max(g.location.x / width, 0), 1)
+                    dragFraction = f
+                    let step = range.lowerBound + Int((f * span).rounded())
+                    if step != (lastSent ?? value) {
+                        lastSent = step
+                        onChange(step)
+                    }
+                }
+                .onEnded { _ in
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { dragFraction = nil }
+                    lastSent = nil
                 })
+            .animation(dragFraction == nil ? .spring(response: 0.25, dampingFraction: 0.9) : nil, value: value)
         }
-        .frame(height: 16)
+        .frame(height: 24)
         .opacity(isEnabled ? 1 : 0.4)
         .disabled(!isEnabled)
         .accessibilityElement()
         .accessibilityValue("\(value)")
         .accessibilityAdjustableAction { dir in
             let next = dir == .increment ? value + 1 : value - 1
-            if range.contains(next) { onCommit(next) }
+            if range.contains(next) { onChange(next) }
         }
-    }
-
-    private func step(at x: CGFloat, width: CGFloat) -> Int {
-        let frac = min(max(x / max(width, 1), 0), 1)
-        return range.lowerBound + Int((frac * Double(range.upperBound - range.lowerBound)).rounded())
     }
 }
 

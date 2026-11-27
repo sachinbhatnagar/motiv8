@@ -3,14 +3,14 @@ import AppKit
 
 /// Design tokens from design/motiv8.pen (brand "motiv8"), resolved per appearance.
 enum Palette {
-    static let ground = dyn(0x0C0D11, 0xF1F2F5)
-    static let surface = dyn(0x13151B, 0xFFFFFF)
-    static let well = dyn(0x090A0D, 0xE6E8EE)
-    static let knob = dyn(0x2B303C, 0xFFFFFF)
-    static let seam = dyn(0x242833, 0xD7DAE2)
+    static let ground = dyn(0x17191F, 0xF1F2F5)
+    static let surface = dyn(0x1D2027, 0xFFFFFF)
+    static let well = dyn(0x121419, 0xE6E8EE)
+    static let knob = dyn(0x343946, 0xFFFFFF)
+    static let seam = dyn(0x2D313C, 0xD7DAE2)
     static let ink = dyn(0xF4F5F8, 0x0C0D11)
     static let ink2 = dyn(0xA3A9B7, 0x4A5061)
-    static let ink3 = dyn(0x666D7E, 0x7D8395)
+    static let ink3 = dyn(0x80879A, 0x6B7184)
     static let live = dyn(0x3446FF, 0x2B3BEA)
     static let liveInk = Color.white
     static let liveInk2 = dyn(0xC9CEFF, 0xD3D7FF)
@@ -19,7 +19,7 @@ enum Palette {
     static let pick = dyn(0xFFE23A, 0xFFD60A)
     static let pickInk = Color(hex: 0x0C0D11)
     static let signal = dyn(0x59D98A, 0x1E9E55)
-    static let ledOff = dyn(0x1E2129, 0xDCDFE6)
+    static let ledOff = dyn(0x272B35, 0xDCDFE6)
     static let link = dyn(0x8C97FF, 0x2B3BEA)
 
     private static func dyn(_ dark: UInt32, _ light: UInt32) -> Color {

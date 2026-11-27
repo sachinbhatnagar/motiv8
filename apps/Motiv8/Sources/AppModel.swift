@@ -47,26 +47,45 @@ final class AppModel {
         }
     }
 
-    /// Applies a setting to the selected mic.
+    /// Latest unsent value per kind of setting (e.g. while a slider is dragged).
+    @ObservationIgnored private var pending: [String: FfiSetting] = [:]
+    @ObservationIgnored private var draining: Set<String> = []
+
+    /// Applies a setting to the selected mic. The UI updates at once; values of
+    /// the same kind are coalesced so a fast slider only sends its newest step.
     func apply(_ setting: FfiSetting) {
         guard let serial = device?.serial else { return }
         if var snap = devices[serial] {
             snap.applyOptimistically(setting)
             devices[serial] = snap
         }
+        let key = setting.kind
+        pending[key] = setting
+        guard !draining.contains(key) else { return }
+        draining.insert(key)
         let core = self.core
         Task.detached(priority: .userInitiated) {
-            do {
-                try core.set(serial: serial, setting: setting)
-            } catch {
-                let fresh = core.snapshot(serial: serial)
-                let message = Self.describe(error)
-                await MainActor.run {
-                    if let fresh { self.devices[serial] = fresh }
-                    self.notice = message
+            while let next = await self.takePending(key) {
+                do {
+                    try core.set(serial: serial, setting: next)
+                } catch {
+                    let fresh = core.snapshot(serial: serial)
+                    let message = Self.describe(error)
+                    await MainActor.run {
+                        if let fresh { self.devices[serial] = fresh }
+                        self.notice = message
+                    }
                 }
             }
         }
+    }
+
+    private func takePending(_ key: String) -> FfiSetting? {
+        guard let next = pending.removeValue(forKey: key) else {
+            draining.remove(key)
+            return nil
+        }
+        return next
     }
 
     func identify() {
@@ -156,4 +175,23 @@ extension DeviceSnapshot {
 extension Double {
     /// "27" or "25.5"
     var dbText: String { truncatingRemainder(dividingBy: 1) == 0 ? String(Int(self)) : String(format: "%.1f", self) }
+}
+
+extension FfiSetting {
+    /// Settings with the same kind replace each other while queued.
+    var kind: String {
+        switch self {
+        case .micMute: "mute"
+        case .gainSteps: "gain"
+        case .headphoneVolume: "volume"
+        case .mode: "mode"
+        case .panelLock: "lock"
+        case .ledMeter: "meter"
+        case .ledDim: "dim"
+        case .eq: "eq"
+        case .compressor: "compressor"
+        case .limiter: "limiter"
+        case .monitorMix: "mix"
+        }
+    }
 }
