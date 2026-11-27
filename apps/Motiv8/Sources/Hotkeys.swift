@@ -70,6 +70,9 @@ final class HotkeySettings {
     var showBadge = true { didSet { save() } }
     var playClick = false { didSet { save() } }
     var muteOnLock = true { didSet { save() } }
+    /// motiv8:// links that can unmute or change settings. Off by default: any
+    /// web page can open a link, and that must never be able to unmute the mic.
+    var allowURLControl = false { didSet { save() } }
 
     @ObservationIgnored private var loading = false
 
@@ -80,6 +83,7 @@ final class HotkeySettings {
         var showBadge: Bool
         var playClick: Bool
         var muteOnLock: Bool
+        var allowURLControl: Bool?
     }
 
     private init() {
@@ -92,6 +96,7 @@ final class HotkeySettings {
             showBadge = s.showBadge
             playClick = s.playClick
             muteOnLock = s.muteOnLock
+            allowURLControl = s.allowURLControl ?? false
         }
         loading = false
     }
@@ -99,7 +104,8 @@ final class HotkeySettings {
     private func save() {
         guard !loading else { return }
         let s = Stored(muteShortcut: muteShortcut, behaviour: behaviour, sceneShortcuts: sceneShortcuts,
-                       showBadge: showBadge, playClick: playClick, muteOnLock: muteOnLock)
+                       showBadge: showBadge, playClick: playClick, muteOnLock: muteOnLock,
+                           allowURLControl: allowURLControl)
         if let data = try? JSONEncoder().encode(s) { UserDefaults.standard.set(data, forKey: "hotkeys") }
     }
 

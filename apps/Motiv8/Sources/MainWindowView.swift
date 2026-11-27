@@ -583,6 +583,10 @@ private struct DevicePage: View {
                             showInDock = on
                             NSApp.setActivationPolicy(on ? .regular : .accessory)
                         }
+                        PosterCheck(title: "Allow links to control the mic", hint: "for Stream Deck and scripts",
+                                    isOn: HotkeySettings.shared.allowURLControl) { HotkeySettings.shared.allowURLControl = $0 }
+                        Text("motiv8://mute always works. Unmuting and other changes from links need this on.")
+                            .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
                         FieldLabel(text: "Appearance")
                         PosterSegmented(options: [("system", "System"), ("light", "Light"), ("dark", "Dark")], selection: appearance) { appearance = $0 }
                     }

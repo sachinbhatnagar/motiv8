@@ -25,13 +25,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// motiv8://mute | unmute | toggle-mute | identify | scene/<name or id> | set?<name>=<value>
+/// motiv8://mute | identify (always) and, when allowed, unmute | toggle-mute |
+/// scene/<name or id> | set?<name>=<value>
 enum URLRouter {
     @MainActor
     static func handle(_ url: URL) {
         guard url.scheme == "motiv8" else { return }
         let model = AppModel.shared
         let path = url.pathComponents.filter { $0 != "/" }
+        // Muting and identifying are always safe. Anything that can unmute or
+        // change the sound needs the user's opt-in (Device page).
+        let safe = ["mute", "identify"]
+        guard safe.contains(url.host() ?? "") || HotkeySettings.shared.allowURLControl else {
+            model.notice = "A link tried to control your mic. Allow it under Device > Allow links to control the mic."
+            return
+        }
         switch url.host() {
         case "mute": model.setMuted(true, announce: true)
         case "unmute": model.setMuted(false, announce: true)
