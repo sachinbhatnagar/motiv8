@@ -166,27 +166,27 @@ private struct Headliner: View {
             HStack(alignment: .bottom) {
                 Text(device.isMuted ? "MUTED" : "LIVE")
                     .font(Typeface.head(76)).tracking(-1)
-                    .foregroundStyle(Palette.liveInk)
+                    .foregroundStyle(Palette.bandInk)
                     .lineLimit(1).fixedSize()
                 Spacer()
                 BandButton(title: device.isMuted ? "Unmute" : "Mute",
                            systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
             }
             HStack(spacing: 14) {
-                Text(device.mode?.title ?? "-").font(Typeface.ui(14, .semibold)).foregroundStyle(Palette.liveInk)
+                Text(device.mode?.title ?? "-").font(Typeface.ui(14, .semibold)).foregroundStyle(Palette.bandInk)
                 Rectangle().fill(secondary).frame(width: 1, height: 12)
                 Text(device.mode?.detail ?? "").font(Typeface.ui(14)).foregroundStyle(secondary)
             }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(device.isMuted ? Palette.muted : Palette.live)
+        .background(BandBackground(muted: device.isMuted))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: device.isMuted)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(device.isMuted ? "Muted" : "Live")
     }
 
-    private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.liveInk2 }
+    private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.bandInk2 }
 }
 
 private struct Readouts: View {
@@ -297,7 +297,7 @@ struct NoticeBar: View {
         if let notice = model.notice {
             Text(notice)
                 .font(Typeface.ui(12, .medium))
-                .foregroundStyle(Palette.liveInk)
+                .foregroundStyle(Palette.bandInk)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.muted)

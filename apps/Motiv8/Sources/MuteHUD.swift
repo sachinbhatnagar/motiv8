@@ -68,13 +68,13 @@ struct HUDView: View {
             HStack {
                 Text("Shure MV7").font(Typeface.ui(12, .semibold))
                 Spacer()
-                if let keys { KeyCaps(keys: keys, tint: Palette.liveInk) }
+                if let keys { KeyCaps(keys: keys, tint: Palette.bandInk) }
             }
         }
-        .foregroundStyle(Palette.liveInk)
+        .foregroundStyle(Palette.bandInk)
         .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 14)
         .frame(width: 300)
-        .background(RoundedRectangle(cornerRadius: 10).fill(muted ? Palette.muted : Palette.live))
+        .background(BandBackground(muted: muted).clipShape(RoundedRectangle(cornerRadius: 10)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(muted ? "Microphone muted" : "Microphone live")
     }

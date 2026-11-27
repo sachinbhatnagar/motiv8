@@ -188,18 +188,18 @@ private struct Strip: View {
                     Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold))
                 }
                 LEDLadder(level: device.isMuted ? 0 : model.meter.level, segments: 32,
-                          lit: Palette.liveInk, off: Palette.liveInk.opacity(0.16), hot: .white)
+                          lit: Palette.bandInk, off: Color.black.opacity(0.2), hot: Palette.pick)
             }
             BandButton(title: device.isMuted ? "Unmute" : "Mute",
                        systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
         }
-        .foregroundStyle(Palette.liveInk)
+        .foregroundStyle(Palette.bandInk)
         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
-        .background(device.isMuted ? Palette.muted : Palette.live)
+        .background(BandBackground(muted: device.isMuted))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: device.isMuted)
     }
 
-    private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.liveInk2 }
+    private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.bandInk2 }
     private var detail: String {
         var s = device.mode?.detail ?? ""
         if let scene = model.activeScene { s += " · scene \(scene.name)" }

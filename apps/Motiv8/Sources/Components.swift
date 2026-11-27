@@ -178,22 +178,60 @@ struct PosterCheck: View {
     }
 }
 
-/// Outlined action button on a coloured band.
+/// Solid ink block on the band: no outline, reads as a key on the band.
 struct BandButton: View {
     let title: String
     let systemImage: String
     let action: () -> Void
+    @State private var hover = false
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(Typeface.ui(13, .semibold))
-                .foregroundStyle(Palette.liveInk)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.liveInk, lineWidth: 1.5))
-                .contentShape(Rectangle())
+            HStack(spacing: 7) {
+                Image(systemName: systemImage).font(.system(size: 12, weight: .semibold))
+                Text(title).font(Typeface.ui(13, .semibold))
+            }
+            .foregroundStyle(Palette.bandInk)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: Radius.control)
+                .fill(Palette.bandButton.opacity(hover ? 1 : 0.9)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// Headliner band fill. Live: vivid green with soundwave lines. Muted: flat red, no waves.
+struct BandBackground: View {
+    let muted: Bool
+
+    var body: some View {
+        if muted {
+            Palette.muted
+        } else {
+            ZStack {
+                LinearGradient(colors: [Palette.bandTop, Palette.bandFoot], startPoint: .top, endPoint: .bottom)
+                Canvas { ctx, size in
+                    // Five interleaved sine lines, like a slowed waveform across the band.
+                    let waves: [(amp: CGFloat, len: CGFloat, phase: CGFloat, y: CGFloat, a: Double)] = [
+                        (14, 260, 0.0, 0.30, 0.16), (22, 340, 1.4, 0.45, 0.12), (10, 190, 2.6, 0.58, 0.14),
+                        (26, 420, 0.7, 0.72, 0.09), (16, 300, 3.3, 0.86, 0.11),
+                    ]
+                    for w in waves {
+                        var p = Path()
+                        let baseY = size.height * w.y
+                        p.move(to: CGPoint(x: 0, y: baseY + w.amp * sin(w.phase)))
+                        var x: CGFloat = 4
+                        while x <= size.width {
+                            p.addLine(to: CGPoint(x: x, y: baseY + w.amp * sin(x / w.len * 2 * .pi + w.phase)))
+                            x += 4
+                        }
+                        ctx.stroke(p, with: .color(.white.opacity(w.a)), lineWidth: 1.5)
+                    }
+                }
+            }
+        }
     }
 }
 

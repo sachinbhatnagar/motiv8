@@ -14,8 +14,14 @@ enum Palette {
     static let live = dyn(0x2FE06B, 0x12A150)   // MV7 LED green
     static let liveInk = Color(hex: 0x0C0D11)    // black ink on both bands
     static let liveInk2 = Color(hex: 0x0C0D11).opacity(0.62)
+    /// The headliner band: vivid green, deeper at the foot so white type holds.
+    static let bandTop = Color(hex: 0x00CC55)
+    static let bandFoot = Color(hex: 0x008A38)
+    static let bandInk = Color.white
+    static let bandInk2 = Color.white.opacity(0.86)
+    static let bandButton = Color(hex: 0x0C0D11).opacity(0.82)
     static let muted = dyn(0xFF4433, 0xEE3424)
-    static let mutedInk2 = Color(hex: 0x0C0D11).opacity(0.62)
+    static let mutedInk2 = Color.white.opacity(0.86)
     static let pick = dyn(0xFFE23A, 0xFFD60A)
     static let pickInk = Color(hex: 0x0C0D11)
     static let signal = live
