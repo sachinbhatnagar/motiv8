@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if SnapshotRunner.outputDir != nil { return }
         #endif
         AppModel.shared.start()
+        _ = Updater.shared
         HotkeyCenter.shared.install()
         Automations.shared.start()
         DistributedNotificationCenter.default().addObserver(

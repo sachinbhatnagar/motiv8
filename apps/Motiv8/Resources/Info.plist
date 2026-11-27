@@ -32,7 +32,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -45,7 +45,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>LSUIElement</key>
@@ -54,6 +54,12 @@
 	<string>Copyright (c) 2026 Sachin Bhatnagar. MIT License.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Motiv8 reads your microphone's input level to show the live level meter. Audio never leaves your Mac.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://sachinbhatnagar.github.io/motiv8/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>9gEh9Oquhrqv13dC1QpxOIl6R7T9r+2dTGKABEnmhBI=</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

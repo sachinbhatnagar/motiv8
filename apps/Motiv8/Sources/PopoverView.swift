@@ -158,6 +158,7 @@ private struct TopBar: View {
 /// The state is the headliner: blue LIVE or a red MUTED flood.
 private struct Headliner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let device: DeviceSnapshot
 
     var body: some View {
@@ -180,7 +181,7 @@ private struct Headliner: View {
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(device.isMuted ? Palette.muted : Palette.live)
-        .animation(.easeOut(duration: 0.18), value: device.isMuted)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: device.isMuted)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(device.isMuted ? "Muted" : "Live")
     }

@@ -79,8 +79,17 @@ struct PosterSlider: View {
 
     @State private var dragFraction: Double?
     @State private var lastSent: Int?
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var span: Double { Double(max(range.upperBound - range.lowerBound, 1)) }
+
+    private func step(_ delta: Int) -> KeyPress.Result {
+        let next = value + delta
+        guard range.contains(next) else { return .handled }
+        onChange(next)
+        return .handled
+    }
     private var valueFraction: Double { Double(value - range.lowerBound) / span }
 
     var body: some View {
@@ -114,12 +123,20 @@ struct PosterSlider: View {
                     }
                 }
                 .onEnded { _ in
-                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) { dragFraction = nil }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.85)) { dragFraction = nil }
                     lastSent = nil
                 })
-            .animation(dragFraction == nil ? .spring(response: 0.25, dampingFraction: 0.9) : nil, value: value)
+            .animation(dragFraction == nil && !reduceMotion ? .spring(response: 0.25, dampingFraction: 0.9) : nil, value: value)
         }
         .frame(height: 24)
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .overlay { if focused { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.live.opacity(0.6), lineWidth: 2).padding(-3) } }
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.downArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
+        .onKeyPress(.upArrow) { step(1) }
         .opacity(isEnabled ? 1 : 0.4)
         .disabled(!isEnabled)
         .accessibilityElement()

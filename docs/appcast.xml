@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Motiv8</title>
+    <link>https://sachinbhatnagar.github.io/motiv8/appcast.xml</link>
+    <description>Motiv8 updates</description>
+    <language>en</language>
+    <!-- items -->
+  </channel>
+</rss>

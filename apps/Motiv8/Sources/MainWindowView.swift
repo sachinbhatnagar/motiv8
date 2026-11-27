@@ -93,6 +93,7 @@ private struct Toolbar: View {
 /// The headliner as a full-width strip on every page.
 private struct Strip: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let device: DeviceSnapshot
 
     var body: some View {
@@ -121,7 +122,7 @@ private struct Strip: View {
         .foregroundStyle(Palette.liveInk)
         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
         .background(device.isMuted ? Palette.muted : Palette.live)
-        .animation(.easeOut(duration: 0.18), value: device.isMuted)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: device.isMuted)
     }
 
     private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.liveInk2 }
@@ -154,6 +155,7 @@ private struct ScenesPage: View {
                         Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink2)
                     }
                     .buttonStyle(.plain).help("New scene from the mic's current settings")
+                    .accessibilityLabel("New scene from the mic's current settings")
                 }
                 .padding(.horizontal, 10).padding(.bottom, 10)
                 currentRow
@@ -405,6 +407,7 @@ private struct SceneEditor: View {
             } label: {
                 Image(systemName: "ellipsis").frame(width: 28, height: 28)
             }
+            .accessibilityLabel("More actions for \(saved.name)")
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
             }
@@ -507,7 +510,7 @@ private struct SceneEditor: View {
                     Button { draft.apps.removeAll { $0.bundleId == app.bundleId } } label: {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
                     }
-                    .buttonStyle(.plain).help("Remove \(app.name)")
+                    .buttonStyle(.plain).help("Remove \(app.name)").accessibilityLabel("Remove \(app.name)")
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
@@ -582,6 +585,14 @@ private struct DevicePage: View {
                         PosterCheck(title: "Show icon in the Dock", isOn: showInDock) { on in
                             showInDock = on
                             NSApp.setActivationPolicy(on ? .regular : .accessory)
+                        }
+                        HStack(spacing: 12) {
+                            PosterCheck(title: "Check for updates automatically", isOn: Updater.shared.automaticallyChecks) {
+                                Updater.shared.automaticallyChecks = $0
+                            }
+                            Spacer()
+                            Button("Check now") { Updater.shared.checkNow() }
+                                .buttonStyle(.plain).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
                         }
                         PosterCheck(title: "Allow links to control the mic", hint: "for Stream Deck and scripts",
                                     isOn: HotkeySettings.shared.allowURLControl) { HotkeySettings.shared.allowURLControl = $0 }

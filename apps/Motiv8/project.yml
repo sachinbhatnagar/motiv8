@@ -12,6 +12,12 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 targets:
   Motiv8:
     type: application
@@ -25,6 +31,7 @@ targets:
       - framework: ../../build/Motiv8Core.xcframework
         embed: false
       # hidapi (inside the Rust core) talks to IOHIDManager.
+      - package: Sparkle
       - sdk: IOKit.framework
       - sdk: CoreFoundation.framework
     preBuildScripts:
@@ -37,6 +44,11 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: Motiv8
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SUFeedURL: https://sachinbhatnagar.github.io/motiv8/appcast.xml
+        SUPublicEDKey: 9gEh9Oquhrqv13dC1QpxOIl6R7T9r+2dTGKABEnmhBI=
+        SUEnableAutomaticChecks: true
         # Bundled OFL fonts (Big Shoulders, Archivo) live at the Resources root.
         ATSApplicationFontsPath: "."
         LSUIElement: true

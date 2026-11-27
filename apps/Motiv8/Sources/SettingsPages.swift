@@ -191,7 +191,7 @@ struct AutomationsPage: View {
                         Button { remove(rule) } label: {
                             Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
                         }
-                        .buttonStyle(.plain).help("Remove rule")
+                        .buttonStyle(.plain).help("Remove rule").accessibilityLabel("Remove rule for \(rule.app.name)")
                     }
                 } else {
                     Text("On").font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.ink3)
