@@ -56,19 +56,9 @@ targets:
         LSApplicationCategoryType: public.app-category.music
         NSMicrophoneUsageDescription: Motiv8 reads your microphone's input level to show the live level meter. Audio never leaves your Mac.
         NSHumanReadableCopyright: Copyright (c) 2026 Sachin Bhatnagar. MIT License.
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: io.github.sachinbhatnagar.motiv8.scene
-            UTTypeDescription: Motiv8 Scene
-            UTTypeConformsTo: [public.json]
-            UTTypeTagSpecification:
-              public.filename-extension: [motiv8scene]
         CFBundleURLTypes:
           - CFBundleURLName: io.github.sachinbhatnagar.motiv8
             CFBundleURLSchemes: [motiv8]
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: Motiv8 Scene
-            CFBundleTypeRole: Viewer
-            LSItemContentTypes: [io.github.sachinbhatnagar.motiv8.scene]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.sachinbhatnagar.motiv8

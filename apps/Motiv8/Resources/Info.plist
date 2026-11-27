@@ -8,19 +8,6 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Motiv8</string>
-	<key>CFBundleDocumentTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>Motiv8 Scene</string>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>LSItemContentTypes</key>
-			<array>
-				<string>io.github.sachinbhatnagar.motiv8.scene</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -60,25 +47,5 @@
 	<string>https://sachinbhatnagar.github.io/motiv8/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>9gEh9Oquhrqv13dC1QpxOIl6R7T9r+2dTGKABEnmhBI=</string>
-	<key>UTExportedTypeDeclarations</key>
-	<array>
-		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.json</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>Motiv8 Scene</string>
-			<key>UTTypeIdentifier</key>
-			<string>io.github.sachinbhatnagar.motiv8.scene</string>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>motiv8scene</string>
-				</array>
-			</dict>
-		</dict>
-	</array>
 </dict>
 </plist>

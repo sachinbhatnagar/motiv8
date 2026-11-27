@@ -88,14 +88,12 @@ private struct Toolbar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            M8Mark()
-                .padding(.leading, 84) // clear the traffic lights
-                .padding(.trailing, 8)
             MicPicker()
+                .padding(.leading, 84) // clear the traffic lights
             Rectangle().fill(.clear).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
-            ForEach(Page.allCases) { p in
+            ForEach(Page.allCases.filter { $0 != .about }) { p in
                 Button { page = p } label: {
                     Label(p.rawValue, systemImage: p.icon)
                         .font(Typeface.ui(12, .medium))
@@ -112,6 +110,23 @@ private struct Toolbar: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(page == p ? .isSelected : [])
             }
+            // The mark doubles as the About button, set apart at the far right.
+            Button { page = .about } label: {
+                M8Mark()
+                    .padding(3)
+                    .background {
+                        if page == .about {
+                            RoundedRectangle(cornerRadius: Radius.control + 2).strokeBorder(Palette.seam)
+                                .background(RoundedRectangle(cornerRadius: Radius.control + 2).fill(Palette.knob))
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 20)
+            .help("About Motiv8")
+            .accessibilityLabel("About Motiv8")
+            .accessibilityAddTraits(page == .about ? .isSelected : [])
         }
         .padding(.trailing, 14)
         .frame(height: 52)
@@ -213,6 +228,7 @@ private struct ScenesPage: View {
     @Environment(AppModel.self) private var model
     let device: DeviceSnapshot
     @State private var selected: String
+    @State private var pendingDelete: FfiScene?
 
     init(device: DeviceSnapshot, selected: String = "current") {
         self.device = device
@@ -239,16 +255,6 @@ private struct ScenesPage: View {
                         ForEach(model.scenes) { scene in sceneRow(scene) }
                     }
                 }
-                Button {
-                    if let first = model.importScenes() { selected = first.id }
-                } label: {
-                    Label("Import scene file", systemImage: "square.and.arrow.down")
-                        .font(Typeface.ui(12, .medium)).foregroundStyle(Palette.ink2)
-                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .overlay(alignment: .top) { Rectangle().fill(Palette.seam).frame(height: 1) }
             }
             .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 6)
             .frame(width: 300)
@@ -262,6 +268,18 @@ private struct ScenesPage: View {
                     LiveEditor(device: device) { newFromMic() }
                 }
             }
+        }
+        .confirmationDialog("Delete \(pendingDelete?.name ?? "scene")?",
+                            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("Delete scene", role: .destructive) {
+                if let scene = pendingDelete {
+                    if selected == scene.id { selected = "current" }
+                    model.deleteScene(scene)
+                }
+                pendingDelete = nil
+            }
+        } message: {
+            Text("This can't be undone.")
         }
     }
 
@@ -293,6 +311,12 @@ private struct ScenesPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button("Apply to mic") { model.applyScene(scene) }
+            Button("Edit") { selected = scene.id }
+            Divider()
+            Button("Delete...", role: .destructive) { pendingDelete = scene }
+        }
     }
 
     private var currentRow: some View {
@@ -451,7 +475,7 @@ private struct SceneEditor: View {
         .confirmationDialog("Delete \(saved.name)?", isPresented: $confirmDelete) {
             Button("Delete scene", role: .destructive) { model.deleteScene(saved); onDeleted() }
         } message: {
-            Text("This can't be undone. Export it first if you might want it back.")
+            Text("This can't be undone.")
         }
     }
 
@@ -475,7 +499,6 @@ private struct SceneEditor: View {
             } else {
             Menu {
                 Button("Use the mic's current settings") { useCurrent() }
-                Button("Export...") { model.exportScene(saved) }
                 Divider()
                 Button("Delete...", role: .destructive) { confirmDelete = true }
             } label: {

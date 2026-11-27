@@ -1,13 +1,7 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 extension FfiScene: @unchecked Sendable {}
 extension FfiScene: Identifiable {}
-
-extension UTType {
-    /// A single exported Motiv8 scene (JSON inside).
-    static let motiv8Scene = UTType(exportedAs: "io.github.sachinbhatnagar.motiv8.scene", conformingTo: .json)
-}
 
 extension FfiScene {
     var displayName: String { name.uppercased() }
@@ -115,31 +109,6 @@ extension AppModel {
             let candidate = n == 1 ? "New scene" : "New scene \(n)"
             if !taken.contains(candidate.lowercased()) { return candidate }
             n += 1
-        }
-    }
-
-    func exportScene(_ scene: FfiScene) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.motiv8Scene]
-        panel.nameFieldStringValue = "\(scene.name).motiv8scene"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try core.exportScene(id: scene.id, path: url.path) } catch { notice = Self.describe(error) }
-    }
-
-    /// Returns the first imported scene so the UI can select it.
-    func importScenes() -> FfiScene? {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.motiv8Scene, .json]
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        do {
-            let added = try core.importScenes(path: url.path)
-            scenes = core.scenes()
-            notice = added.count == 1 ? "Imported \(added[0].name)." : "Imported \(added.count) scenes."
-            return added.first
-        } catch {
-            notice = Self.describe(error)
-            return nil
         }
     }
 

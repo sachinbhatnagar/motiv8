@@ -11,8 +11,7 @@ struct AboutPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             HStack(alignment: .center, spacing: 20) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: 88, height: 88)
+                M8Mark(size: 88)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("MOTIV8").font(Typeface.head(64)).tracking(-0.5).lineLimit(1).fixedSize()
