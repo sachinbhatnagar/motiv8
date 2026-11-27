@@ -178,7 +178,7 @@ struct PosterCheck: View {
     }
 }
 
-/// Solid ink block on the band: no outline, reads as a key on the band.
+/// Tonal well on the band: a darker step of the band's own colour, no outline.
 struct BandButton: View {
     let title: String
     let systemImage: String
@@ -194,7 +194,7 @@ struct BandButton: View {
             .foregroundStyle(Palette.bandInk)
             .padding(.horizontal, 14).padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: Radius.control)
-                .fill(Palette.bandButton.opacity(hover ? 1 : 0.9)))
+                .fill(Palette.bandButton.opacity(hover ? 1.45 : 1)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -19,7 +19,8 @@ enum Palette {
     static let bandFoot = Color(hex: 0x008A38)
     static let bandInk = Color.white
     static let bandInk2 = Color.white.opacity(0.86)
-    static let bandButton = Color(hex: 0x0C0D11).opacity(0.82)
+    /// Tonal well cut into the band: same hue, a step deeper.
+    static let bandButton = Color.black.opacity(0.2)
     static let muted = dyn(0xFF4433, 0xEE3424)
     static let mutedInk2 = Color.white.opacity(0.86)
     static let pick = dyn(0xFFE23A, 0xFFD60A)
