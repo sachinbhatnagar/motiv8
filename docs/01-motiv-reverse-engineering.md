@@ -118,7 +118,7 @@ Device: pkg `1.2.19`, DSP `0.0.5.22`, FW `0.0.52.0`, `interfaceId=0.3.0`.
 - **[O]** `help` lists the full command set:
   `audioMute micMute volume inputGain fwVersion serialNum dspMode dspVersion bootDSP getSampleRate getBlock setBlock pkgVersion lock myCID dimMode meterMode rateMismatch deviceType interfaceId identify getSN getSAPSN`.
   Never used by MOTIV: `volume`, `deviceType`, `identify`, `getSN`. No `su` command exists on this firmware.
-- **[O]** Hidden command replies: `volume=-5dB` ([I] headphone output level), `deviceType=04F37A8C-FD5A-11E3-ACBA-0015C5F3F612` (model GUID, usable for detection), `getSN` returns a bare 20-hex-digit string (no `key=`), `myCID=081B2B00-...`, `getSAPSN=` (empty), `rateMismatch=off`.
+- **[O]** Hidden command replies: `volume=-5dB` ([I] headphone output level), `deviceType=04F37A8C-FD5A-11E3-ACBA-0015C5F3F612` (model GUID, usable for detection), `getSN` returns a bare 20-hex-digit string (no `key=`), `myCID=XXXXXXXX-...` (redacted), `getSAPSN=` (empty), `rateMismatch=off`.
 - **[O]** `identify` replies `OK`. Mute/lock/dim/meter state identical before and after. LEDs blink (confirmed by eye by the user).
 - **[O]** Not every reply is `key=value` (`getSN`, `identify`): the parser must correlate by pending command, not only by key.
 
