@@ -2,7 +2,7 @@ import SwiftUI
 import ServiceManagement
 
 enum Page: String, CaseIterable, Identifiable {
-    case scenes = "Scenes", automations = "Automations", hotkeys = "Hotkeys", device = "Device"
+    case scenes = "Scenes", automations = "Automations", hotkeys = "Hotkeys", device = "Device", about = "About"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -10,6 +10,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .automations: "macwindow"
         case .hotkeys: "keyboard"
         case .device: "slider.horizontal.3"
+        case .about: "info.circle"
         }
     }
 }
@@ -35,6 +36,7 @@ struct MainWindowView: View {
                     case .automations: Scrolling { AutomationsPage() }
                     case .hotkeys: Scrolling { HotkeysPage() }
                     case .device: DevicePage(device: d)
+                    case .about: Scrolling { AboutPage() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -49,6 +51,8 @@ struct MainWindowView: View {
             }
         }
         .background(Palette.ground)
+        .ignoresSafeArea(.container, edges: .top)
+        .background(WindowChrome())
         .overlay(alignment: .bottom) { NoticeBar() }
         .frame(minWidth: 960, minHeight: 680)
         .task { model.start() }
@@ -57,14 +61,40 @@ struct MainWindowView: View {
     }
 }
 
+/// Gives the window a unified toolbar (so the traffic lights sit centred in a
+/// 52 pt bar, as designed) while our own bar draws underneath it.
+private struct WindowChrome: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { ChromeView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class ChromeView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, window.toolbar == nil else { return }
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+            let toolbar = NSToolbar(identifier: "motiv8.main")
+            toolbar.showsBaselineSeparator = false
+            window.toolbar = toolbar
+            window.toolbarStyle = .unified
+        }
+    }
+}
+
 private struct Toolbar: View {
+    @Environment(AppModel.self) private var model
     @Binding var page: Page
 
     var body: some View {
         HStack(spacing: 4) {
-            Spacer().frame(width: 72) // traffic lights
-            Text("Shure MV7").font(Typeface.ui(13, .semibold)).foregroundStyle(Palette.ink)
-            Spacer()
+            M8Mark()
+                .padding(.leading, 84) // clear the traffic lights
+                .padding(.trailing, 8)
+            MicPicker()
+            Rectangle().fill(.clear).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(WindowDragGesture())
             ForEach(Page.allCases) { p in
                 Button { page = p } label: {
                     Label(p.rawValue, systemImage: p.icon)
@@ -83,10 +113,54 @@ private struct Toolbar: View {
                 .accessibilityAddTraits(page == p ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.trailing, 14)
         .frame(height: 52)
         .background(Palette.well)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.seam).frame(height: 1) }
+    }
+}
+
+/// Bordered device box: live dot, name, link details; a menu when several mics are connected.
+private struct MicPicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let devices = model.devices.values.sorted { $0.serial < $1.serial }
+        Group {
+            if devices.count > 1 {
+                Menu {
+                    ForEach(devices, id: \.serial) { d in
+                        Button("Shure MV7 (\(d.serial.suffix(4)))") { model.selectedSerial = d.serial }
+                    }
+                } label: { label }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            } else {
+                label
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var label: some View {
+        HStack(spacing: 8) {
+            if let d = model.device {
+                Circle().fill(Palette.signal).frame(width: 7, height: 7)
+                Text("Shure MV7").font(Typeface.ui(13, .semibold)).foregroundStyle(Palette.ink)
+                Text(meta(d)).font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
+            } else {
+                Circle().strokeBorder(Palette.ink3, lineWidth: 1.5).frame(width: 7, height: 7)
+                Text("No mic connected").font(Typeface.ui(13, .semibold)).foregroundStyle(Palette.ink2)
+            }
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.ink3)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+    }
+
+    private func meta(_ d: DeviceSnapshot) -> String {
+        var parts = ["USB"]
+        if let r = d.sampleRate { parts.append(String(format: "%.1f kHz", Double(r) / 1000)) }
+        return parts.joined(separator: " · ")
     }
 }
 

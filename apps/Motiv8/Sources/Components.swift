@@ -287,3 +287,21 @@ struct SecondaryButton: View {
         .buttonStyle(.plain)
     }
 }
+
+/// The M8 mark from the app icon, drawn live so it stays crisp at any size.
+struct M8Mark: View {
+    var size: CGFloat = 26
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: size * 0.23).fill(Palette.live)
+            Text("M8").font(Typeface.head(size * 0.56)).foregroundStyle(Palette.liveInk)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Rectangle().fill(Palette.muted)
+                .frame(width: size * 0.12, height: size * 0.12)
+                .padding(size * 0.12)
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("Motiv8")
+    }
+}
