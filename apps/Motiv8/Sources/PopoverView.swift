@@ -163,7 +163,7 @@ private struct Headliner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .bottom) {
+            HStack(alignment: .top) {
                 Text(device.isMuted ? "MUTED" : "LIVE")
                     .font(Typeface.head(76)).tracking(-1)
                     .foregroundStyle(Palette.bandInk)
@@ -171,6 +171,7 @@ private struct Headliner: View {
                 Spacer()
                 BandButton(title: device.isMuted ? "Unmute" : "Mute",
                            systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
+                    .padding(.top, 12)   // line up with the cap height of the headliner
             }
             HStack(spacing: 14) {
                 Text(device.mode?.title ?? "-").font(Typeface.ui(14, .semibold)).foregroundStyle(Palette.bandInk)
