@@ -25,7 +25,7 @@ struct Motiv8App: App {
                 .preferredColorScheme(scheme)
         } label: {
             // Menu-bar glyph doubles as a mute indicator.
-            Image(systemName: model.device?.isMuted == true ? "mic.slash.fill" : "mic.fill")
+            Image(nsImage: model.device?.isMuted == true ? MenuBarIcon.muted : MenuBarIcon.live)
         }
         .menuBarExtraStyle(.window)
 
