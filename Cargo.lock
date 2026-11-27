@@ -419,6 +419,7 @@ name = "motiv8-ffi"
 version = "0.1.0"
 dependencies = [
  "motiv8-core",
+ "thiserror",
  "uniffi",
 ]
 

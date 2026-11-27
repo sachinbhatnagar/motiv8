@@ -1,17 +1,49 @@
 import SwiftUI
 
-/// Placeholder shell. Real screens arrive after the Phase 3 design review.
 @main
 struct Motiv8App: App {
+    @State private var model = AppModel()
+    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("showInDock") private var showInDock = false
+
+    init() {
+        NSApplication.shared.setActivationPolicy(
+            UserDefaults.standard.bool(forKey: "showInDock") ? .regular : .accessory)
+        #if DEBUG
+        if let dir = SnapshotRunner.outputDir {
+            let model = self._model.wrappedValue
+            DispatchQueue.main.async { SnapshotRunner.run(model: model, to: dir) }
+        }
+        #endif
+    }
+
     var body: some Scene {
-        MenuBarExtra("Motiv8", systemImage: "mic.fill") {
+        MenuBarExtra {
             PopoverView()
+                .environment(model)
+                .preferredColorScheme(scheme)
+        } label: {
+            // Menu-bar glyph doubles as a mute indicator.
+            Image(systemName: model.device?.isMuted == true ? "mic.slash.fill" : "mic.fill")
         }
         .menuBarExtraStyle(.window)
 
         Window("Motiv8", id: "main") {
             MainWindowView()
+                .environment(model)
+                .preferredColorScheme(scheme)
         }
-        .defaultSize(width: 880, height: 600)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1100, height: 760)
+        // Menu-bar apps start windowless; `-showWindow` opens it (dev and first run).
+        .defaultLaunchBehavior(CommandLine.arguments.contains("-showWindow") ? .presented : .suppressed)
+    }
+
+    private var scheme: ColorScheme? {
+        switch appearance {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
     }
 }

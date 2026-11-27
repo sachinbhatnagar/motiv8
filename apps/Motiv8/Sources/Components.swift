@@ -1,0 +1,226 @@
+import SwiftUI
+
+/// Field label in the UI face, sentence case (no tracked caps).
+struct FieldLabel: View {
+    let text: String
+    var body: some View { Text(text).font(Typeface.ui(11)).foregroundStyle(Palette.ink3) }
+}
+
+/// The approved segmented control: sunken well, raised knob on the active segment.
+struct PosterSegmented<Value: Hashable>: View {
+    let options: [(Value, String)]
+    let selection: Value?
+    var isEnabled = true
+    let onSelect: (Value) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, label in
+                let on = value == selection
+                Button { onSelect(value) } label: {
+                    Text(label)
+                        .font(Typeface.ui(12, on ? .semibold : .medium))
+                        .foregroundStyle(on ? Palette.ink : Palette.ink2)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Palette.knob)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.seam))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.well))
+        .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+        .opacity(isEnabled ? 1 : 0.4)
+        .disabled(!isEnabled)
+    }
+}
+
+/// Segmented LED ladder echoing the MV7's own panel. `level` is 0...1, nil = idle.
+struct LEDLadder: View {
+    var level: Double?
+    var segments = 20
+    var lit = Palette.signal
+    var off = Palette.ledOff
+    var height: CGFloat = 12
+
+    var body: some View {
+        let count = Int(((level ?? 0) * Double(segments)).rounded())
+        HStack(spacing: 2) {
+            ForEach(0..<segments, id: \.self) { i in
+                Rectangle().fill(i < count ? lit : off).frame(height: height)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Input level")
+        .accessibilityValue(level.map { "\(Int($0 * 100)) percent" } ?? "idle")
+    }
+}
+
+/// Thin rail, square thumb, tick marks. Snaps to integer steps.
+struct PosterSlider: View {
+    let value: Int
+    let range: ClosedRange<Int>
+    var ticks: [Int] = []
+    var isEnabled = true
+    let onCommit: (Int) -> Void
+
+    @State private var dragValue: Int?
+
+    var body: some View {
+        GeometryReader { geo in
+            let shown = dragValue ?? value
+            let span = Double(range.upperBound - range.lowerBound)
+            let frac = span == 0 ? 0 : Double(shown - range.lowerBound) / span
+            let x = geo.size.width * frac
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Palette.ledOff).frame(height: 2)
+                Rectangle().fill(Palette.live).frame(width: x, height: 2)
+                ForEach(ticks, id: \.self) { t in
+                    Rectangle().fill(Palette.seam).frame(width: 1, height: 10)
+                        .offset(x: geo.size.width * Double(t - range.lowerBound) / max(span, 1))
+                }
+                RoundedRectangle(cornerRadius: 2).fill(Palette.ink)
+                    .frame(width: 12, height: 14)
+                    .offset(x: x - 6)
+            }
+            .frame(height: 16)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { g in dragValue = step(at: g.location.x, width: geo.size.width) }
+                .onEnded { g in
+                    let v = step(at: g.location.x, width: geo.size.width)
+                    dragValue = nil
+                    if v != value { onCommit(v) }
+                })
+        }
+        .frame(height: 16)
+        .opacity(isEnabled ? 1 : 0.4)
+        .disabled(!isEnabled)
+        .accessibilityElement()
+        .accessibilityValue("\(value)")
+        .accessibilityAdjustableAction { dir in
+            let next = dir == .increment ? value + 1 : value - 1
+            if range.contains(next) { onCommit(next) }
+        }
+    }
+
+    private func step(at x: CGFloat, width: CGFloat) -> Int {
+        let frac = min(max(x / max(width, 1), 0), 1)
+        return range.lowerBound + Int((frac * Double(range.upperBound - range.lowerBound)).rounded())
+    }
+}
+
+/// Square checkbox in the live ink.
+struct PosterCheck: View {
+    let title: String
+    var hint: String?
+    let isOn: Bool
+    var isEnabled = true
+    let onToggle: (Bool) -> Void
+
+    var body: some View {
+        Button { onToggle(!isOn) } label: {
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(isOn ? Palette.live : .clear)
+                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(isOn ? .clear : Palette.ink3, lineWidth: 1.5))
+                    if isOn { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.liveInk) }
+                }
+                .frame(width: 16, height: 16)
+                Text(title).font(Typeface.ui(13)).foregroundStyle(Palette.ink)
+                if let hint { Text(hint).font(Typeface.ui(12)).foregroundStyle(Palette.ink3) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.4)
+        .disabled(!isEnabled)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Outlined action button on a coloured band.
+struct BandButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(Typeface.ui(13, .semibold))
+                .foregroundStyle(Palette.liveInk)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.liveInk, lineWidth: 1.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Small square icon button with a hairline border.
+struct IconButton: View {
+    let systemImage: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Palette.ink2)
+                .frame(width: 28, height: 28)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// Keycaps such as Ctrl Opt M.
+struct KeyCaps: View {
+    let keys: [String]
+    var tint = Palette.ink
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(keys, id: \.self) { k in
+                Text(k).font(Typeface.ui(11, .semibold)).foregroundStyle(tint)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tint.opacity(0.6)))
+            }
+        }
+    }
+}
+
+extension FfiPosition { var label: String { self == .near ? "Near" : "Far" } }
+extension FfiTone {
+    var label: String {
+        switch self { case .dark: "Dark"; case .natural: "Natural"; case .bright: "Bright" }
+    }
+}
+
+extension FfiMode {
+    var title: String { self == .manual ? "Manual" : "Auto Level" }
+    var detail: String {
+        if case .autoLevel(let p, let t) = self { return "\(p.label) · \(t.label)" }
+        return "Gain set by hand"
+    }
+}
+
+func mixLabel(_ position: UInt8?) -> String {
+    guard let p = position else { return "-" }
+    if p == 13 { return "Centre" }
+    return p < 13 ? "Towards mic" : "Towards playback"
+}

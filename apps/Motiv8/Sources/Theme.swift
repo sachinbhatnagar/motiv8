@@ -1,0 +1,61 @@
+import SwiftUI
+import AppKit
+
+/// Design tokens from design/motiv8.pen (brand "motiv8"), resolved per appearance.
+enum Palette {
+    static let ground = dyn(0x0C0D11, 0xF1F2F5)
+    static let surface = dyn(0x13151B, 0xFFFFFF)
+    static let well = dyn(0x090A0D, 0xE6E8EE)
+    static let knob = dyn(0x2B303C, 0xFFFFFF)
+    static let seam = dyn(0x242833, 0xD7DAE2)
+    static let ink = dyn(0xF4F5F8, 0x0C0D11)
+    static let ink2 = dyn(0xA3A9B7, 0x4A5061)
+    static let ink3 = dyn(0x666D7E, 0x7D8395)
+    static let live = dyn(0x3446FF, 0x2B3BEA)
+    static let liveInk = Color.white
+    static let liveInk2 = dyn(0xC9CEFF, 0xD3D7FF)
+    static let muted = dyn(0xFF4433, 0xEE3424)
+    static let mutedInk2 = dyn(0xFFD7D2, 0xFFE0DC)
+    static let pick = dyn(0xFFE23A, 0xFFD60A)
+    static let pickInk = Color(hex: 0x0C0D11)
+    static let signal = dyn(0x59D98A, 0x1E9E55)
+    static let ledOff = dyn(0x1E2129, 0xDCDFE6)
+    static let link = dyn(0x8C97FF, 0x2B3BEA)
+
+    private static func dyn(_ dark: UInt32, _ light: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(hex: isDark ? dark : light)
+        })
+    }
+}
+
+enum Radius {
+    static let control: CGFloat = 6
+}
+
+/// Bundled faces: Big Shoulders (headliner, readouts) and Archivo (UI).
+enum Typeface {
+    static func head(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
+        .custom("Big Shoulders", size: size).weight(weight)
+    }
+
+    static func ui(_ size: CGFloat = 13, _ weight: Font.Weight = .regular) -> Font {
+        .custom("Archivo", size: size).weight(weight)
+    }
+}
+
+extension Color {
+    init(hex: UInt32) { self.init(nsColor: NSColor(hex: hex)) }
+}
+
+extension NSColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}

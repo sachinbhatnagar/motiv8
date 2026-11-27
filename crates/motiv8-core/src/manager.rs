@@ -170,24 +170,10 @@ impl Drop for Manager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sim::{SimTransport, SimulatedMv7};
+    use crate::sim::SimBackend;
     use std::sync::Mutex;
     use std::sync::mpsc;
     use std::time::Instant;
-
-    #[derive(Clone, Default)]
-    struct SimBackend {
-        plugged: Arc<Mutex<Vec<String>>>,
-    }
-
-    impl Backend for SimBackend {
-        fn scan(&mut self) -> Vec<String> {
-            self.plugged.lock().unwrap().clone()
-        }
-        fn open(&mut self, _path: &str) -> io::Result<Box<dyn Transport>> {
-            Ok(Box::new(SimTransport::new(SimulatedMv7::default())))
-        }
-    }
 
     fn wait_for(
         rx: &mpsc::Receiver<ManagerEvent>,

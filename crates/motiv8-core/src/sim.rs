@@ -266,3 +266,30 @@ mod tests {
         );
     }
 }
+
+/// [`crate::manager::Backend`] that "connects" simulated MV7s. Used by tests,
+/// SwiftUI previews and the app's demo mode.
+#[derive(Clone, Default)]
+pub struct SimBackend {
+    /// Paths currently "plugged in". Push or clear to simulate hot-plug.
+    pub plugged: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl SimBackend {
+    /// A backend with one simulated mic already connected.
+    pub fn with_one() -> Self {
+        let b = Self::default();
+        b.plugged.lock().expect("sim lock").push("sim-1".into());
+        b
+    }
+}
+
+impl crate::manager::Backend for SimBackend {
+    fn scan(&mut self) -> Vec<String> {
+        self.plugged.lock().expect("sim lock").clone()
+    }
+
+    fn open(&mut self, _path: &str) -> io::Result<Box<dyn Transport>> {
+        Ok(Box::new(SimTransport::new(SimulatedMv7::default())))
+    }
+}
