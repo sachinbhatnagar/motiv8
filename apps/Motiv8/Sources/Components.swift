@@ -331,13 +331,16 @@ struct M8Mark: View {
     var size: CGFloat = 26
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            RoundedRectangle(cornerRadius: size * 0.23).fill(Palette.live)
-            Text("M8").font(Typeface.head(size * 0.56)).foregroundStyle(Palette.liveInk)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle().fill(Palette.muted)
-                .frame(width: size * 0.12, height: size * 0.12)
-                .padding(size * 0.12)
+        // Same mark as the app icon: flat graphite tile, green M8, tally square at top left of the M.
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.23).fill(Color(hex: 0x17191F))
+            HStack(alignment: .top, spacing: size * 0.03) {
+                Rectangle().fill(Color(hex: 0x2FE06B))
+                    .frame(width: size * 0.1, height: size * 0.1)
+                    .padding(.top, size * 0.1)
+                Text("M8").font(Typeface.head(size * 0.6)).foregroundStyle(Color(hex: 0x2FE06B))
+                    .fixedSize()
+            }
         }
         .frame(width: size, height: size)
         .accessibilityLabel("Motiv8")
