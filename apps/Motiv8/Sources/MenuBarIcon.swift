@@ -1,33 +1,30 @@
 import AppKit
 
-/// Menu-bar glyph: "M8" in a box. Live = outlined box, muted = filled box with
-/// the letters knocked out. Template image, so macOS tints it for any menu bar.
+/// Menu-bar glyph: "M8" with the mark's small square at top left.
+/// Live: solid square. Muted: hollow square and dimmed letters.
 enum MenuBarIcon {
     static let live = make(muted: false)
     static let muted = make(muted: true)
 
     private static func make(muted: Bool) -> NSImage {
-        let size = NSSize(width: 22, height: 16)
+        let base = NSFont(name: "Big Shoulders", size: 15) ?? .systemFont(ofSize: 13, weight: .heavy)
+        let font = NSFontManager.shared.convert(base, toHaveTrait: .boldFontMask)
+        let width = ceil(NSAttributedString(string: "M8", attributes: [.font: font]).size().width) + 7
+        let size = NSSize(width: width, height: 16)
         let image = NSImage(size: size, flipped: false) { rect in
-            let box = rect.insetBy(dx: 1, dy: 0.75)
-            let path = NSBezierPath(roundedRect: box, xRadius: 3, yRadius: 3)
-            let font = NSFont(name: "Big Shoulders", size: 12.5).map {
-                NSFontManager.shared.convert($0, toHaveTrait: .boldFontMask)
-            } ?? .systemFont(ofSize: 11, weight: .heavy)
-            let text = NSAttributedString(string: "M8", attributes: [.font: font, .foregroundColor: NSColor.black])
+            let ink = NSColor.black.withAlphaComponent(muted ? 0.45 : 1)
+            let text = NSAttributedString(string: "M8", attributes: [.font: font, .foregroundColor: ink])
             let t = text.size()
-            let origin = NSPoint(x: rect.midX - t.width / 2, y: rect.midY - t.height / 2 + 0.5)
+
+            let side: CGFloat = 3.5
+            let square = NSRect(x: 1, y: rect.maxY - side - 1.5, width: side, height: side)
             if muted {
-                NSColor.black.setFill()
-                path.fill()
-                NSGraphicsContext.current?.compositingOperation = .destinationOut
-                text.draw(at: origin)
-            } else {
                 NSColor.black.setStroke()
-                path.lineWidth = 1.25
-                path.stroke()
-                text.draw(at: origin)
+                let p = NSBezierPath(rect: square.insetBy(dx: 0.5, dy: 0.5)); p.lineWidth = 1; p.stroke()
+            } else {
+                NSColor.black.setFill(); square.fill()
             }
+            text.draw(at: NSPoint(x: square.maxX + 1.5, y: rect.midY - t.height / 2))
             return true
         }
         image.isTemplate = true

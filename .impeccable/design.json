@@ -4,7 +4,7 @@
   "title": "Design System: Motiv8",
   "extensions": {
     "colorMeta": {
-      "live": { "role": "primary", "displayName": "Riso Blue" },
+      "live": { "role": "primary", "displayName": "MV7 Green" },
       "muted": { "role": "secondary", "displayName": "Fluoro Red" },
       "pick": { "role": "secondary", "displayName": "Riso Yellow" },
       "signal": { "role": "tertiary", "displayName": "Signal Green" },
@@ -33,7 +33,7 @@
       "refersTo": "headliner-live",
       "description": "Full-width state band; red flood and MUTED when muted.",
       "html": "<div class=\"ds-headliner\"><span class=\"ds-headliner-word\">LIVE</span><button class=\"ds-band-btn\">Mute</button><div class=\"ds-headliner-bill\">Auto Level &middot; Far &middot; Natural</div></div>",
-      "css": ".ds-headliner{background:#3446FF;color:#fff;padding:14px 16px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px}.ds-headliner-word{font:900 76px/0.82 'Big Shoulders',sans-serif;letter-spacing:-1px}.ds-headliner-bill{grid-column:1/-1;font:600 14px 'Archivo',sans-serif}.ds-band-btn{background:none;color:#fff;border:1.5px solid #fff;border-radius:6px;padding:8px 12px;font:600 13px 'Archivo',sans-serif}.ds-band-btn:focus-visible{outline:2px solid #FFE23A;outline-offset:2px}"
+      "css": ".ds-headliner{background:#2FE06B;color:#fff;padding:14px 16px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px}.ds-headliner-word{font:900 76px/0.82 'Big Shoulders',sans-serif;letter-spacing:-1px}.ds-headliner-bill{grid-column:1/-1;font:600 14px 'Archivo',sans-serif}.ds-band-btn{background:none;color:#fff;border:1.5px solid #fff;border-radius:6px;padding:8px 12px;font:600 13px 'Archivo',sans-serif}.ds-band-btn:focus-visible{outline:2px solid #FFE23A;outline-offset:2px}"
     },
     {
       "name": "Segmented control",
@@ -49,7 +49,7 @@
       "refersTo": "button-primary",
       "description": "Save, apply, add.",
       "html": "<button class=\"ds-btn-primary\">Save scene</button>",
-      "css": ".ds-btn-primary{background:#3446FF;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:600 12px 'Archivo',sans-serif}.ds-btn-primary:hover{background:#2B3BEA}.ds-btn-primary:focus-visible{outline:2px solid #8C97FF;outline-offset:2px}"
+      "css": ".ds-btn-primary{background:#2FE06B;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:600 12px 'Archivo',sans-serif}.ds-btn-primary:hover{background:#22C95C}.ds-btn-primary:focus-visible{outline:2px solid #5FE893;outline-offset:2px}"
     },
     {
       "name": "Scene row",
@@ -72,7 +72,7 @@
     "overview": "Tour-poster grammar for a working tool: one flat ink band carries the mic state in huge condensed type; everything else is calm Archivo on graphite or paper, with native macOS layout and controls.",
     "keyCharacteristics": ["Headliner band", "Three inks with single meanings", "Square-cut shapes", "Hairline depth"],
     "rules": [
-      { "name": "One colour, one meaning", "body": "Blue live, red muted, yellow selected.", "section": "colors" },
+      { "name": "One colour, one meaning", "body": "Green live, red muted, yellow selected.", "section": "colors" },
       { "name": "State never on colour alone", "body": "The word changes and the meter dims when muted.", "section": "colors" }
     ],
     "dos": ["Keep the headliner the loudest thing on screen", "Use segmented controls for small choices"],

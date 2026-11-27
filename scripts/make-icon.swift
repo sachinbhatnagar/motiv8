@@ -14,7 +14,7 @@ let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
 let path = CGPath(roundedRect: tile, cornerWidth: 185, cornerHeight: 185, transform: nil)
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 28, color: NSColor.black.withAlphaComponent(0.30).cgColor)
-ctx.addPath(path); ctx.setFillColor(NSColor(srgbRed: 0x34/255, green: 0x46/255, blue: 1, alpha: 1).cgColor); ctx.fillPath()
+ctx.addPath(path); ctx.setFillColor(NSColor(srgbRed: 0x17/255, green: 0x19/255, blue: 0x1F/255, alpha: 1).cgColor); ctx.fillPath()
 ctx.restoreGState()
 // Subtle top-to-bottom tonal shift inside the tile.
 ctx.saveGState(); ctx.addPath(path); ctx.clip()
@@ -23,7 +23,7 @@ ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: 924), end: CGPoint(x: 0, y:
 // The M8 wordmark.
 let desc = NSFontDescriptor(fontAttributes: [.family: "Big Shoulders"]).addingAttributes([.traits: [NSFontDescriptor.TraitKey.weight: NSFont.Weight.black]])
 let f = NSFont(descriptor: desc, size: 470) ?? NSFont.systemFont(ofSize: 470, weight: .black)
-let str = NSAttributedString(string: "M8", attributes: [.font: f, .foregroundColor: NSColor.white, .kern: -8])
+let str = NSAttributedString(string: "M8", attributes: [.font: f, .foregroundColor: NSColor(srgbRed: 0x2F/255, green: 0xE0/255, blue: 0x6B/255, alpha: 1), .kern: -8])
 let line = CTLineCreateWithAttributedString(str)
 let b = CTLineGetImageBounds(line, ctx)
 ctx.textPosition = CGPoint(x: tile.midX - b.width / 2 - b.minX, y: tile.midY - b.height / 2 - b.minY - 22)

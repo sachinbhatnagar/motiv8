@@ -11,16 +11,16 @@ enum Palette {
     static let ink = dyn(0xF4F5F8, 0x0C0D11)
     static let ink2 = dyn(0xA3A9B7, 0x4A5061)
     static let ink3 = dyn(0x80879A, 0x6B7184)
-    static let live = dyn(0x3446FF, 0x2B3BEA)
-    static let liveInk = Color.white
-    static let liveInk2 = dyn(0xC9CEFF, 0xD3D7FF)
+    static let live = dyn(0x2FE06B, 0x12A150)   // MV7 LED green
+    static let liveInk = Color(hex: 0x0C0D11)    // black ink on both bands
+    static let liveInk2 = Color(hex: 0x0C0D11).opacity(0.62)
     static let muted = dyn(0xFF4433, 0xEE3424)
-    static let mutedInk2 = dyn(0xFFD7D2, 0xFFE0DC)
+    static let mutedInk2 = Color(hex: 0x0C0D11).opacity(0.62)
     static let pick = dyn(0xFFE23A, 0xFFD60A)
     static let pickInk = Color(hex: 0x0C0D11)
-    static let signal = dyn(0x59D98A, 0x1E9E55)
+    static let signal = live
     static let ledOff = dyn(0x272B35, 0xDCDFE6)
-    static let link = dyn(0x8C97FF, 0x2B3BEA)
+    static let link = dyn(0x5FE893, 0x0B7A3B)
 
     private static func dyn(_ dark: UInt32, _ light: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

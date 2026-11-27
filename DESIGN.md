@@ -2,16 +2,16 @@
 name: Motiv8
 description: Native control app for the Shure MV7, set like a tour poster.
 colors:
-  live: "#3446FF"
-  live-light: "#2B3BEA"
+  live: "#2FE06B"
+  live-light: "#12A150"
   muted: "#FF4433"
   muted-light: "#EE3424"
   pick: "#FFE23A"
   pick-light: "#FFD60A"
-  signal: "#59D98A"
-  signal-light: "#1E9E55"
-  link: "#8C97FF"
-  link-light: "#2B3BEA"
+  signal: "#2FE06B"
+  signal-light: "#12A150"
+  link: "#5FE893"
+  link-light: "#0B7A3B"
   ground: "#17191F"
   ground-light: "#F1F2F5"
   surface: "#1D2027"
@@ -26,7 +26,7 @@ colors:
   ink-2: "#A3A9B7"
   ink-3: "#80879A"
   ink-3-light: "#6B7184"
-  live-ink: "#FFFFFF"
+  live-ink: "#0C0D11"
 typography:
   headliner:
     fontFamily: "Big Shoulders, sans-serif"
@@ -113,7 +113,7 @@ Dark mode is the studio default (soft graphite, never jet black); light mode is 
 ## Colors
 
 ### Primary
-- **Riso Blue (`live`)**: the LIVE band, primary buttons, slider fill, checkboxes. One colour that means "on air and fine".
+- **MV7 Green (`live`)**: the LIVE band, primary buttons, slider fill, checkboxes. One colour that means "on air and fine".
 
 ### Secondary
 - **Fluoro Red (`muted`)**: the MUTED band and nothing else outside errors. Red only ever means muted.
@@ -126,7 +126,7 @@ Dark mode is the studio default (soft graphite, never jet black); light mode is 
 - `ground`, `surface`, `well`, `knob`, `seam` build depth by tone and hairlines; `ink`, `ink-2`, `ink-3` are text in falling emphasis (`ink-3` stays at or above 4.5:1 on `ground`).
 
 ### Named Rules
-- **One colour, one meaning.** Blue is live, red is muted, yellow is selected. No colour is reused for a second meaning.
+- **One colour, one meaning.** Green is live, red is muted, yellow is selected. No colour is reused for a second meaning.
 - **State never rides on colour alone.** The band's word changes (LIVE / MUTED) and the meter dims when muted.
 
 ## Typography
@@ -152,16 +152,16 @@ Square-cut: 4 pt inside controls, 6 pt for controls and boxes, 10 pt for the HUD
 ## Components
 
 ### Buttons
-Primary is a filled blue rectangle; secondary a hairline box with `ink-2` text. Band buttons (Mute/Unmute) are white-outlined on the coloured band.
+Primary is a filled green rectangle; secondary a hairline box with `ink-2` text. Band buttons (Mute/Unmute) are white-outlined on the coloured band.
 
 ### Inputs / Fields
-Segmented control (sunken `well` with a raised `knob` segment) for every choice of 2-4 options. Square checkboxes in blue. Sliders: 2 pt rail, square thumb, tick marks, continuous drag that snaps to hardware steps.
+Segmented control (sunken `well` with a raised `knob` segment) for every choice of 2-4 options. Square checkboxes in green. Sliders: 2 pt rail, square thumb, tick marks, continuous drag that snaps to hardware steps.
 
 ### Navigation
 Toolbar page switches are icon + label; the active one sits on a `knob` box with a hairline.
 
 ### Headliner (signature)
-Full-width ink band with the state word in Big Shoulders 72-76 and mode detail beneath. Blue for LIVE, red flood for MUTED. Appears in the popover, as the main window's strip, and as the mute HUD.
+Full-width ink band with the state word in Big Shoulders 72-76 and mode detail beneath. Green for LIVE, red flood for MUTED. Appears in the popover, as the main window's strip, and as the mute HUD.
 
 ### LED Ladder (signature)
 Segmented level meter echoing the MV7's own panel: green segments, the top 15% hot (red on ground, yellow on the band).

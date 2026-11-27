@@ -188,7 +188,7 @@ private struct Strip: View {
                     Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold))
                 }
                 LEDLadder(level: device.isMuted ? 0 : model.meter.level, segments: 32,
-                          lit: Palette.liveInk, off: Color.white.opacity(0.18), hot: Palette.pick)
+                          lit: Palette.liveInk, off: Palette.liveInk.opacity(0.16), hot: .white)
             }
             BandButton(title: device.isMuted ? "Unmute" : "Mute",
                        systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
