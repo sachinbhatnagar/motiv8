@@ -3,6 +3,7 @@
 //! See `docs/01-motiv-reverse-engineering.md` for the wire protocol and
 //! `docs/02-motiv8-plan.md` for the architecture these modules follow.
 
+pub mod correlate;
 pub mod device;
 pub mod manager;
 pub mod presets;

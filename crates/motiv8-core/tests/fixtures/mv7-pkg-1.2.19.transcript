@@ -1,0 +1,86 @@
+# Real MV7 replies captured 2026-11-27 over the vendor HID interface (usage page 0xFF00).
+# Device: pkgVersion 1.2.19, dspVersion 0.0.5.22, fwVersion 0.0.52.0, interfaceId 0.3.0.
+# Format: "> command" is what was written; each following "< line" is one reply
+# report with trailing NULs and the newline removed. Identifying serials are redacted.
+# State at capture: Auto Level Far/Natural (dspMode 5), gain 27 dB, unmuted, unlocked.
+
+> pkgVersion
+< pkgVersion=1.2.19
+> dspVersion
+< dspVersion=0.0.5.22
+> fwVersion
+< fwVersion=0.0.52.0
+> serialNum
+< serialNum=0000000000000000
+> interfaceId
+< interfaceId=0.3.0
+> micMute
+< micMute=off
+> inputGain
+< inputGain=27dB
+> dspMode
+< dspMode=5
+> lock
+< lock=off
+> meterMode
+< meterMode=on
+> dimMode
+< dimMode=off
+> volume
+< volume=-5dB
+> deviceType
+< deviceType=04F37A8C-FD5A-11E3-ACBA-0015C5F3F612
+> getSN
+< 00000000000000000000
+> rateMismatch
+< rateMismatch=off
+> myCID
+< myCID=00000000-0000-11DD-A000-000EDDCCCCCC
+> getSAPSN
+< getSAPSN=
+> identify
+< OK
+> getSampleRate
+< CurrentRate=44100
+< outDepth=0
+< inDepth=0
+> getSampleRate in
+< inRate=44100
+> getSampleRate out
+< outRate=44100
+> getBlock 19
+< block 19 00000000
+> getBlock 1F
+< block 1F 00000001
+> getBlock 31
+< block 31 00000000
+> getBlock 22
+< block 22 002026F3004026E7
+> getBlock 99
+< block 99 0080000000000000
+> getBlock 02
+< block 02 0000000000800000
+> getBlock 03
+< block 03 0000000000800000
+> getBlock 32
+< block 32 00000000
+> getBlock 33
+< block 33 00000000
+> getBlock 34
+< block 34 00000004
+> getBlock 21
+< block 21 3B9E252E
+> getBlock 04
+< block 04 Not valid
+> getBlock 7E
+< block 7E Not valid
+> bogusCmd
+< No such command: bogusCmd
+> help
+< Recognized commands:
+< audioMute      micMute        volume         inputGain
+< fwVersion      serialNum      dspMode        dspVersion
+< bootDSP        getSampleRate  getBlock       setBlock
+< pkgVersion     lock           myCID          dimMode
+< meterMode      rateMismatch   deviceType     interfaceId
+< identify       getSN          getSAPSN
