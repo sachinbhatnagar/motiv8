@@ -50,13 +50,15 @@ struct LEDLadder: View {
     var segments = 20
     var lit = Palette.signal
     var off = Palette.ledOff
+    var hot = Palette.muted
     var height: CGFloat = 12
 
     var body: some View {
         let count = Int(((level ?? 0) * Double(segments)).rounded())
         HStack(spacing: 2) {
             ForEach(0..<segments, id: \.self) { i in
-                Rectangle().fill(i < count ? lit : off).frame(height: height)
+                let isHot = i >= Int(Double(segments) * 0.85)
+                Rectangle().fill(i < count ? (isHot ? hot : lit) : off).frame(height: height)
             }
         }
         .accessibilityElement()

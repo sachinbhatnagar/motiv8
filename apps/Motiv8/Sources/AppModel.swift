@@ -14,6 +14,7 @@ final class AppModel {
     /// Last user-facing problem, shown briefly in the UI.
     var notice: String?
     let simulated: Bool
+    let meter = LevelMeter()
 
     @ObservationIgnored private let core = Motiv8Core()
     @ObservationIgnored private var bridge: CoreBridge?

@@ -48,6 +48,8 @@ struct MainWindowView: View {
         .overlay(alignment: .bottom) { NoticeBar() }
         .frame(minWidth: 960, minHeight: 680)
         .task { model.start() }
+        .onAppear { model.meter.acquire() }
+        .onDisappear { model.meter.release() }
     }
 }
 
@@ -104,8 +106,10 @@ private struct Strip: View {
                 HStack {
                     Text("Input").font(Typeface.ui(11)).foregroundStyle(secondary)
                     Spacer()
+                    Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold))
                 }
-                LEDLadder(level: nil, segments: 32, lit: Palette.liveInk, off: Color.white.opacity(0.18))
+                LEDLadder(level: device.isMuted ? 0 : model.meter.level, segments: 32,
+                          lit: Palette.liveInk, off: Color.white.opacity(0.18), hot: Palette.pick)
             }
             BandButton(title: device.isMuted ? "Unmute" : "Mute",
                        systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }

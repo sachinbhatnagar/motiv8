@@ -16,6 +16,8 @@ struct PopoverView: View {
         .background(Palette.ground)
         .overlay(alignment: .bottom) { NoticeBar() }
         .task { model.start() }
+        .onAppear { model.meter.acquire() }
+        .onDisappear { model.meter.release() }
     }
 }
 
@@ -185,6 +187,7 @@ private struct Headliner: View {
 }
 
 private struct Readouts: View {
+    @Environment(AppModel.self) private var model
     let device: DeviceSnapshot
 
     var body: some View {
@@ -207,10 +210,10 @@ private struct Readouts: View {
                 HStack {
                     FieldLabel(text: "Input")
                     Spacer()
-                    Text(device.isMuted ? "Muted" : "Idle").font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.ink2)
+                    Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.ink2)
                 }
-                LEDLadder(level: nil).opacity(device.isMuted ? 0.35 : 1)
-                Text(device.isMuted ? "Muted on the mic. Nothing is being sent." : "Live level meter arrives in a later build.")
+                LEDLadder(level: model.meter.level).opacity(device.isMuted ? 0.35 : 1)
+                Text(device.isMuted ? "Muted on the mic. Nothing is being sent." : model.meter.hint)
                     .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
