@@ -14,7 +14,7 @@ Protocol facts come from `docs/01-motiv-reverse-engineering.md`. Decisions below
 | Design | Premium "Liquid Glass + pro-audio" hybrid. Hi-fi Pencil mockups approved before any UI code. No Shure logos or trademarks. |
 | Parity | Gain, mute, Manual/Auto Level (position x tone), EQ, compressor, limiter, monitor mix, panel lock, LED meter/dim, presets, sample-rate mismatch warning, launch at login. |
 | New in v1 | Global mute hotkey (toggle / push-to-talk / push-to-mute) with HUD. Live input meter. Per-app auto presets (sticky). Shortcuts (App Intents), `motiv8` CLI, `motiv8://` URLs. Scene presets. Identify mic. Headphone volume. |
-| Presets | JSON in `~/Library/Application Support/Motiv8`, `.motiv8preset` import/export, MOTIV preset import. |
+| Presets | JSON in `~/Library/Application Support/Motiv8`, `.motiv8scene` import/export. MOTIV import dropped (2026-11-27): MOTIV never exported presets to files and only kept them in Chromium IndexedDB; no real data to test against. |
 | Out of v1 | Firmware flashing (show versions only). Noise cancellation (v2: virtual mic). |
 | Privacy | Zero telemetry. Only network use is Sparkle update checks. |
 | Release | MIT, GitHub, notarized DMG + Sparkle. Developer ID cert obtained before first public release. |
@@ -61,7 +61,7 @@ motiv8-cli (Rust bin)   status | get | set | preset apply | identify | watch
 
 - `Preset { id, name, model, values: Mv7Settings, created, updated }`. Apply order: everything else, then `dspMode` (+2 s), then `inputGain` last.
 - Per-app rules: `bundleId -> presetId`, sticky until another rule fires.
-- MOTIV import: primary path is MOTIV's own preset export file. Stretch goal: read its RxDB/PouchDB store from Chromium IndexedDB LevelDB.
+- MOTIV import: dropped. MOTIV has no preset file export; presets live only in its RxDB/PouchDB IndexedDB store.
 - Scene starting values (tuned on the user's voice in Phase 5):
 
 | Scene | Mode | EQ | Comp | Limiter | Monitor mix |

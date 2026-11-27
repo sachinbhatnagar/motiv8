@@ -4,6 +4,7 @@
 //! against a live device (pkg 1.2.19). See the RE doc section 6b.
 
 use crate::protocol::{BlockData, Reply, parse_db};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// DSP block IDs used by the MV7.
@@ -35,13 +36,15 @@ pub mod block {
     ];
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Position {
     Near,
     Far,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Tone {
     Dark,
     Natural,
@@ -49,7 +52,8 @@ pub enum Tone {
 }
 
 /// `dspMode`: 1 is Manual, 2..=7 are Auto Level position x tone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Mode {
     Manual,
     AutoLevel { position: Position, tone: Tone },
@@ -106,7 +110,8 @@ impl Mode {
 }
 
 /// Manual-mode EQ (block 0x31). Only applied by the device in Manual mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Eq {
     Flat,
     HighPass,
@@ -115,7 +120,8 @@ pub enum Eq {
 }
 
 /// Manual-mode compressor (block 0x19).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Compressor {
     Off,
     Light,

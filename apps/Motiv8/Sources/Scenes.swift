@@ -1,26 +1,18 @@
-import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
 
-/// A named set of settings. Built-ins for now; Phase 5 moves storage, editing
-/// and MOTIV import into the Rust core.
-struct MicScene: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let trigger: String?
-    let mode: FfiMode
-    var eq: FfiEq? = nil
-    var compressor: FfiCompressor? = nil
-    var limiter: Bool? = nil
-    let mix: UInt8
+extension FfiScene: @unchecked Sendable {}
+extension FfiScene: Identifiable {}
 
-    /// Mode goes first: the mic reloads its DSP after a mode change, and the
-    /// core waits for that before sending the rest.
-    var settings: [FfiSetting] {
-        var s: [FfiSetting] = [.mode(mode: mode), .monitorMix(position: mix)]
-        if let eq { s.append(.eq(eq: eq)) }
-        if let compressor { s.append(.compressor(compressor: compressor)) }
-        if let limiter { s.append(.limiter(on: limiter)) }
-        return s
-    }
+extension UTType {
+    /// A single exported Motiv8 scene (JSON inside).
+    static let motiv8Scene = UTType(exportedAs: "io.github.sachinbhatnagar.motiv8.scene", conformingTo: .json)
+}
+
+extension FfiScene {
+    var displayName: String { name.uppercased() }
+    var trigger: String? { apps.first?.name }
+    var isManual: Bool { mode == .manual }
 
     var detail: String {
         switch mode {
@@ -32,28 +24,8 @@ struct MicScene: Identifiable, Hashable {
         }
     }
 
-    func matches(_ d: DeviceSnapshot) -> Bool {
-        guard d.mode == mode, d.monitorMix == mix else { return false }
-        if mode == .manual {
-            if let eq, d.eq != eq { return false }
-            if let compressor, d.compressor != compressor { return false }
-            if let limiter, d.limiter != limiter { return false }
-        }
-        return true
-    }
-
-    static let builtIn: [MicScene] = [
-        MicScene(id: "podcast", name: "PODCAST", trigger: nil, mode: .manual,
-              eq: .presenceBoost, compressor: .medium, limiter: true, mix: 13),
-        MicScene(id: "streaming", name: "STREAMING", trigger: "OBS",
-              mode: .autoLevel(position: .far, tone: .natural), mix: 18),
-        MicScene(id: "video", name: "VIDEO", trigger: nil,
-              mode: .autoLevel(position: .far, tone: .bright), mix: 13),
-        MicScene(id: "meetings", name: "MEETINGS", trigger: "Zoom",
-              mode: .autoLevel(position: .near, tone: .bright), mix: 10),
-        MicScene(id: "voiceover", name: "VOICE-OVER", trigger: nil, mode: .manual,
-              eq: .flat, compressor: .heavy, limiter: true, mix: 8),
-    ]
+    var position: FfiPosition? { if case .autoLevel(let p, _) = mode { return p } else { return nil } }
+    var tone: FfiTone? { if case .autoLevel(_, let t) = mode { return t } else { return nil } }
 }
 
 extension FfiEq {
@@ -78,9 +50,100 @@ extension FfiCompressor {
     }
 }
 
+/// Scene operations. Storage, validation and matching live in the Rust core.
 extension AppModel {
-    func activeScene() -> MicScene? {
-        guard let d = device else { return nil }
-        return MicScene.builtIn.first { $0.matches(d) }
+    var activeScene: FfiScene? { scenes.first { $0.id == activeSceneId } }
+
+    func openScenes() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = base.appendingPathComponent(simulated ? "Motiv8 Demo" : "Motiv8", isDirectory: true)
+        do {
+            scenes = try core.openScenes(dir: dir.path)
+        } catch {
+            notice = "Couldn't load your scenes. \(Self.describe(error))"
+        }
+    }
+
+    func applyScene(_ scene: FfiScene) {
+        guard let serial = device?.serial else { return }
+        applyingSceneId = scene.id
+        let core = self.core
+        Task.detached(priority: .userInitiated) {
+            var failure: String?
+            do { try core.applyScene(serial: serial, id: scene.id) } catch { failure = Self.describe(error) }
+            await MainActor.run {
+                self.applyingSceneId = nil
+                if let failure { self.notice = failure }
+                self.refreshActiveScene()
+            }
+        }
+    }
+
+    @discardableResult
+    func saveScene(_ scene: FfiScene) -> FfiScene? {
+        do {
+            let saved = try core.saveScene(scene: scene)
+            scenes = core.scenes()
+            refreshActiveScene()
+            return saved
+        } catch {
+            notice = Self.describe(error)
+            return nil
+        }
+    }
+
+    func deleteScene(_ scene: FfiScene) {
+        do {
+            try core.deleteScene(id: scene.id)
+            scenes = core.scenes()
+            refreshActiveScene()
+        } catch {
+            notice = Self.describe(error)
+        }
+    }
+
+    /// The mic's current settings as a new, unsaved scene (empty id).
+    func captureCurrent(named name: String) -> FfiScene? {
+        guard let serial = device?.serial else { return nil }
+        return try? core.captureScene(serial: serial, name: name)
+    }
+
+    func nextSceneName() -> String {
+        let taken = Set(scenes.map { $0.name.lowercased() })
+        var n = 1
+        while true {
+            let candidate = n == 1 ? "New scene" : "New scene \(n)"
+            if !taken.contains(candidate.lowercased()) { return candidate }
+            n += 1
+        }
+    }
+
+    func exportScene(_ scene: FfiScene) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.motiv8Scene]
+        panel.nameFieldStringValue = "\(scene.name).motiv8scene"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try core.exportScene(id: scene.id, path: url.path) } catch { notice = Self.describe(error) }
+    }
+
+    /// Returns the first imported scene so the UI can select it.
+    func importScenes() -> FfiScene? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.motiv8Scene, .json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        do {
+            let added = try core.importScenes(path: url.path)
+            scenes = core.scenes()
+            notice = added.count == 1 ? "Imported \(added[0].name)." : "Imported \(added.count) scenes."
+            return added.first
+        } catch {
+            notice = Self.describe(error)
+            return nil
+        }
+    }
+
+    func refreshActiveScene() {
+        activeSceneId = device.flatMap { core.activeSceneId(serial: $0.serial) }
     }
 }

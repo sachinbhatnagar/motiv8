@@ -17,8 +17,12 @@ enum Page: String, CaseIterable, Identifiable {
 struct MainWindowView: View {
     @Environment(AppModel.self) private var model
     @State private var page: Page
+    private let initialScene: String?
 
-    init(page: Page = .scenes) { _page = State(initialValue: page) }
+    init(page: Page = .scenes, scene: String? = nil) {
+        _page = State(initialValue: page)
+        initialScene = scene
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +31,7 @@ struct MainWindowView: View {
                 Strip(device: d)
                 Group {
                     switch page {
-                    case .scenes: ScenesPage(device: d)
+                    case .scenes: ScenesPage(device: d, selected: initialScene ?? "current")
                     case .automations: LaterPage(title: "AUTOMATIONS", text: "Switch scenes automatically when an app comes to the front. This arrives in Phase 6.")
                     case .hotkeys: LaterPage(title: "HOTKEYS", text: "A global mute shortcut with toggle, push to talk and push to mute, plus scene shortcuts. This arrives in Phase 6.")
                     case .device: DevicePage(device: d)
@@ -123,7 +127,7 @@ private struct Strip: View {
     private var secondary: Color { device.isMuted ? Palette.mutedInk2 : Palette.liveInk2 }
     private var detail: String {
         var s = device.mode?.detail ?? ""
-        if let scene = model.activeScene() { s += " · scene \(scene.name.capitalized)" }
+        if let scene = model.activeScene { s += " · scene \(scene.name)" }
         return s
     }
 }
@@ -133,46 +137,86 @@ private struct Strip: View {
 private struct ScenesPage: View {
     @Environment(AppModel.self) private var model
     let device: DeviceSnapshot
-    @State private var selected: String = "current"
+    @State private var selected: String
+
+    init(device: DeviceSnapshot, selected: String = "current") {
+        self.device = device
+        _selected = State(initialValue: selected)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                FieldLabel(text: "Scenes").padding(.horizontal, 10).padding(.bottom, 10)
+                HStack {
+                    FieldLabel(text: "Scenes")
+                    Spacer()
+                    Button { newFromMic() } label: {
+                        Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink2)
+                    }
+                    .buttonStyle(.plain).help("New scene from the mic's current settings")
+                }
+                .padding(.horizontal, 10).padding(.bottom, 10)
                 currentRow
                 Rectangle().fill(Palette.seam).frame(height: 1).padding(.vertical, 4)
-                ForEach(MicScene.builtIn) { scene in
-                    let isSel = selected == scene.id
-                    Button { selected = scene.id } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(scene.name).font(Typeface.head(20, .bold)).tracking(0.3)
-                                Spacer()
-                                if let t = scene.trigger { Text(t).font(Typeface.ui(11)).opacity(0.7) }
-                            }
-                            Text(scene.detail).font(Typeface.ui(12)).opacity(0.75)
-                        }
-                        .foregroundStyle(isSel ? Palette.pickInk : Palette.ink)
-                        .padding(.horizontal, 10).padding(.vertical, 9)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(isSel ? Palette.pick : .clear))
-                        .contentShape(Rectangle())
+                Scrolling {
+                    VStack(spacing: 2) {
+                        ForEach(model.scenes) { scene in sceneRow(scene) }
                     }
-                    .buttonStyle(.plain)
                 }
-                Spacer()
+                Button {
+                    if let first = model.importScenes() { selected = first.id }
+                } label: {
+                    Label("Import scene file", systemImage: "square.and.arrow.down")
+                        .font(Typeface.ui(12, .medium)).foregroundStyle(Palette.ink2)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .top) { Rectangle().fill(Palette.seam).frame(height: 1) }
             }
-            .padding(.horizontal, 10).padding(.vertical, 16)
+            .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 6)
             .frame(width: 300)
             .overlay(alignment: .trailing) { Rectangle().fill(Palette.seam).frame(width: 1) }
 
             Scrolling {
-                if let scene = MicScene.builtIn.first(where: { $0.id == selected }) {
-                    SceneDetail(scene: scene, device: device)
+                if let scene = model.scenes.first(where: { $0.id == selected }) {
+                    SceneEditor(saved: scene, device: device) { selected = "current" }
+                        .id(scene.id)
                 } else {
-                    LiveEditor(device: device)
+                    LiveEditor(device: device) { newFromMic() }
                 }
             }
         }
+    }
+
+    private func newFromMic() {
+        guard var draft = model.captureCurrent(named: model.nextSceneName()) else { return }
+        draft.apps = []
+        if let saved = model.saveScene(draft) { selected = saved.id }
+    }
+
+    private func sceneRow(_ scene: FfiScene) -> some View {
+        let isSel = selected == scene.id
+        let isActive = model.activeSceneId == scene.id
+        return Button { selected = scene.id } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(scene.displayName).font(Typeface.head(20, .bold)).tracking(0.3).lineLimit(1)
+                    if isActive {
+                        Circle().fill(isSel ? Palette.pickInk : Palette.signal).frame(width: 6, height: 6)
+                            .accessibilityLabel("Active")
+                    }
+                    Spacer()
+                    if let t = scene.trigger { Text(t).font(Typeface.ui(11)).opacity(0.7) }
+                }
+                Text(model.applyingSceneId == scene.id ? "Applying..." : scene.detail).font(Typeface.ui(12)).opacity(0.75)
+            }
+            .foregroundStyle(isSel ? Palette.pickInk : Palette.ink)
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 4).fill(isSel ? Palette.pick : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var currentRow: some View {
@@ -180,7 +224,7 @@ private struct ScenesPage: View {
         return Button { selected = "current" } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("CURRENT").font(Typeface.head(20, .bold)).tracking(0.3)
-                Text(model.activeScene().map { "Live · matches \($0.name.capitalized)" } ?? "Live settings on the mic")
+                Text(model.activeScene.map { "Live · matches \($0.name)" } ?? "Live · not saved as a scene")
                     .font(Typeface.ui(12)).opacity(0.75)
             }
             .foregroundStyle(isSel ? Palette.pickInk : Palette.ink2)
@@ -197,12 +241,17 @@ private struct ScenesPage: View {
 private struct LiveEditor: View {
     @Environment(AppModel.self) private var model
     let device: DeviceSnapshot
+    let onSaveAsScene: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("CURRENT").font(Typeface.head(52)).tracking(-0.5)
-                Text("Changes go straight to the mic.").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("CURRENT").font(Typeface.head(52)).tracking(-0.5)
+                    Text("Changes go straight to the mic.").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                }
+                Spacer()
+                PrimaryButton(title: "Save as scene", action: onSaveAsScene)
             }
             HStack(alignment: .top, spacing: 32) {
                 voice.frame(width: 384)
@@ -295,50 +344,193 @@ private struct LiveEditor: View {
     }
 }
 
-private struct SceneDetail: View {
+/// Edits a saved scene as a draft; nothing touches the mic until Apply.
+private struct SceneEditor: View {
     @Environment(AppModel.self) private var model
-    let scene: MicScene
+    let saved: FfiScene
     let device: DeviceSnapshot
+    let onDeleted: () -> Void
+    @State private var draft: FfiScene
+    @State private var confirmDelete = false
+    @Environment(\.isSnapshot) private var isSnapshot
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(scene.name).font(Typeface.head(52)).tracking(-0.5)
-                    Text(scene.matches(device) ? "Active now" : "Not active")
-                        .font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
-                }
-                Spacer()
-                Button { model.applyAll(scene.settings) } label: {
-                    Text("Apply scene").font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.liveInk)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.live))
-                }
-                .buttonStyle(.plain)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                row("Mode", scene.mode.title + (scene.mode == .manual ? "" : " · " + scene.mode.detail))
-                if let eq = scene.eq { row("EQ", eq.label) }
-                if let c = scene.compressor { row("Compressor", c.label) }
-                if let l = scene.limiter { row("Limiter", l ? "On" : "Off") }
-                row("Monitor mix", mixLabel(scene.mix))
-                row("Apply automatically", scene.trigger.map { "When \($0) is in front (Phase 6)" } ?? "Not set")
-            }
-            .frame(maxWidth: 520)
-            Text("Editing and saving your own scenes, plus importing MOTIV presets, arrives in Phase 5.")
-                .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
-        }
-        .padding(.horizontal, 32).padding(.vertical, 24)
+    init(saved: FfiScene, device: DeviceSnapshot, onDeleted: @escaping () -> Void) {
+        self.saved = saved
+        self.device = device
+        self.onDeleted = onDeleted
+        _draft = State(initialValue: saved)
     }
 
-    private func row(_ k: String, _ v: String) -> some View {
-        HStack {
-            Text(k).font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
-            Spacer()
-            Text(v).font(Typeface.ui(12, .medium))
+    private var isDirty: Bool { draft != saved }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            header
+            HStack(alignment: .top, spacing: 32) {
+                voice.frame(width: 384)
+                monitoring
+            }
         }
-        .padding(.vertical, 9)
-        .overlay(alignment: .bottom) { Rectangle().fill(Palette.seam).frame(height: 1) }
+        .padding(.horizontal, 32).padding(.vertical, 24)
+        .confirmationDialog("Delete \(saved.name)?", isPresented: $confirmDelete) {
+            Button("Delete scene", role: .destructive) { model.deleteScene(saved); onDeleted() }
+        } message: {
+            Text("This can't be undone. Export it first if you might want it back.")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                if isSnapshot {
+                    Text(draft.name).font(Typeface.head(52)).tracking(-0.5)
+                } else {
+                    TextField("Scene name", text: $draft.name)
+                        .textFieldStyle(.plain)
+                        .font(Typeface.head(52)).tracking(-0.5)
+                        .accessibilityLabel("Scene name")
+                }
+                Text(status).font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+            }
+            Spacer()
+            if isSnapshot {
+                Image(systemName: "ellipsis").frame(width: 28, height: 28)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+            } else {
+            Menu {
+                Button("Use the mic's current settings") { useCurrent() }
+                Button("Export...") { model.exportScene(saved) }
+                Divider()
+                Button("Delete...", role: .destructive) { confirmDelete = true }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 28, height: 28)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+            }
+            if isDirty {
+                SecondaryButton(title: "Revert") { draft = saved }
+                PrimaryButton(title: "Save scene") { if let s = model.saveScene(draft) { draft = s } }
+            } else {
+                PrimaryButton(title: model.applyingSceneId == saved.id ? "Applying..." : "Apply scene") { model.applyScene(saved) }
+                    .disabled(model.applyingSceneId != nil)
+            }
+        }
+    }
+
+    private var status: String {
+        if isDirty { return "Unsaved changes" }
+        if model.activeSceneId == saved.id { return "Active now" + (saved.trigger.map { " · applies when \($0) is in front" } ?? "") }
+        return saved.trigger.map { "Applies when \($0) is in front" } ?? "Not active"
+    }
+
+    private var voice: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Voice").font(Typeface.ui(14, .semibold))
+            PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")], selection: !draft.isManual) { auto in
+                draft.mode = auto ? .autoLevel(position: draft.position ?? .near, tone: draft.tone ?? .natural) : .manual
+            }
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
+                    FieldLabel(text: "Position")
+                    PosterSegmented(options: [(FfiPosition.near, "Near"), (.far, "Far")], selection: draft.position, isEnabled: !draft.isManual) {
+                        draft.mode = .autoLevel(position: $0, tone: draft.tone ?? .natural)
+                    }
+                }.frame(width: 130)
+                VStack(alignment: .leading, spacing: 7) {
+                    FieldLabel(text: "Tone")
+                    PosterSegmented(options: [(FfiTone.dark, "Dark"), (.natural, "Natural"), (.bright, "Bright")], selection: draft.tone, isEnabled: !draft.isManual) {
+                        draft.mode = .autoLevel(position: draft.position ?? .near, tone: $0)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                PosterCheck(title: "Set gain", hint: draft.gainSteps == nil ? "keeps whatever the mic is at" : nil,
+                            isOn: draft.gainSteps != nil) { on in
+                    draft.gainSteps = on ? (device.gainSteps ?? 18) : nil
+                }
+                if let steps = draft.gainSteps {
+                    VStack(spacing: 7) {
+                        HStack { Spacer(); Text((Double(steps) * 1.5).dbText + " dB").font(Typeface.ui(12, .semibold)) }
+                        PosterSlider(value: Int(steps), range: 0...24, ticks: [0, 6, 12, 18, 24]) { draft.gainSteps = UInt8($0) }
+                        HStack { FieldLabel(text: "0 dB"); Spacer(); FieldLabel(text: "36 dB") }
+                    }
+                }
+                labeled("EQ") {
+                    PosterSegmented(options: [(FfiEq.flat, "Flat"), (.highPass, "High pass"), (.presenceBoost, "Presence"), (.highPassAndPresenceBoost, "Both")],
+                                    selection: draft.eq) { draft.eq = $0 }
+                }
+                labeled("Compressor") {
+                    PosterSegmented(options: [(FfiCompressor.off, "Off"), (.light, "Light"), (.medium, "Medium"), (.heavy, "Heavy")],
+                                    selection: draft.compressor) { draft.compressor = $0 }
+                }
+                PosterCheck(title: "Limiter", hint: "catches sudden peaks", isOn: draft.limiter ?? false) { draft.limiter = $0 }
+            }
+            .opacity(draft.isManual ? 1 : 0.4)
+            .disabled(!draft.isManual)
+            if !draft.isManual {
+                Text("Gain, EQ and dynamics only apply in Manual.")
+                    .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
+            }
+        }
+    }
+
+    private var monitoring: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Monitoring").font(Typeface.ui(14, .semibold))
+            VStack(spacing: 7) {
+                HStack { Text("Monitor mix").font(Typeface.ui(12)).foregroundStyle(Palette.ink2); Spacer(); Text(mixLabel(draft.monitorMix)).font(Typeface.ui(12, .semibold)) }
+                PosterSlider(value: Int(draft.monitorMix), range: 0...26, ticks: [0, 13, 26]) { draft.monitorMix = UInt8($0) }
+                HStack { FieldLabel(text: "Mic"); Spacer(); FieldLabel(text: "Playback") }
+            }
+            PosterCheck(title: "Set headphone volume", isOn: draft.headphoneVolumeDb != nil) { on in
+                draft.headphoneVolumeDb = on ? (device.headphoneVolumeDb ?? -5) : nil
+            }
+            if let vol = draft.headphoneVolumeDb {
+                VStack(spacing: 7) {
+                    HStack { Spacer(); Text("\(vol) dB").font(Typeface.ui(12, .semibold)) }
+                    PosterSlider(value: Int(vol), range: -20...0, ticks: [-20, 0]) { draft.headphoneVolumeDb = Int16($0) }
+                    HStack { FieldLabel(text: "-20 dB"); Spacer(); FieldLabel(text: "0 dB") }
+                }
+            }
+            Rectangle().fill(Palette.seam).frame(height: 1)
+            Text("Apply automatically").font(Typeface.ui(14, .semibold))
+            if draft.apps.isEmpty {
+                Text("No apps yet. Choosing apps arrives with Automations in Phase 6.")
+                    .font(Typeface.ui(12)).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(draft.apps, id: \.bundleId) { app in
+                    HStack {
+                        Text(app.name).font(Typeface.ui(13, .medium))
+                        Spacer()
+                        Button { draft.apps.removeAll { $0.bundleId == app.bundleId } } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
+                        }
+                        .buttonStyle(.plain).help("Remove \(app.name)")
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+                }
+            }
+        }
+    }
+
+    private func useCurrent() {
+        guard let captured = model.captureCurrent(named: draft.name) else { return }
+        draft.mode = captured.mode
+        draft.gainSteps = captured.gainSteps
+        draft.eq = captured.eq
+        draft.compressor = captured.compressor
+        draft.limiter = captured.limiter
+        draft.monitorMix = captured.monitorMix
+        draft.headphoneVolumeDb = captured.headphoneVolumeDb
+    }
+
+    private func labeled<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+            content()
+        }
     }
 }
 

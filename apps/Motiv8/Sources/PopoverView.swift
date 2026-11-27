@@ -84,8 +84,7 @@ private struct ConnectedPopover: View {
     }
 
     private var scenes: some View {
-        let active = model.activeScene()
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             HStack {
                 FieldLabel(text: "Scenes")
                 Spacer()
@@ -93,8 +92,9 @@ private struct ConnectedPopover: View {
                     .buttonStyle(.plain).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.link)
             }
             .padding(.horizontal, 10).padding(.bottom, 6)
-            ForEach(MicScene.builtIn) { scene in
-                SceneRow(scene: scene, isActive: scene == active) { model.applyAll(scene.settings) }
+            ForEach(model.scenes) { scene in
+                SceneRow(scene: scene, isActive: scene.id == model.activeSceneId,
+                         isApplying: scene.id == model.applyingSceneId) { model.applyScene(scene) }
             }
         }
         .padding(.horizontal, 6).padding(.top, 12).padding(.bottom, 10)
@@ -102,17 +102,19 @@ private struct ConnectedPopover: View {
 }
 
 struct SceneRow: View {
-    let scene: MicScene
+    let scene: FfiScene
     let isActive: Bool
+    var isApplying = false
     var nameSize: CGFloat = 18
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(scene.name).font(Typeface.head(nameSize, .bold)).tracking(0.4)
+                Text(scene.displayName).font(Typeface.head(nameSize, .bold)).tracking(0.4)
+                    .lineLimit(1)
                     .frame(width: 118, alignment: .leading)
-                Text(scene.detail).font(Typeface.ui(12))
+                Text(isApplying ? "Applying..." : scene.detail).font(Typeface.ui(12))
                     .foregroundStyle(isActive ? Palette.pickInk : Palette.ink2)
                 Spacer(minLength: 0)
                 if let t = scene.trigger {
@@ -125,7 +127,7 @@ struct SceneRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Scene \(scene.name.capitalized)")
+        .accessibilityLabel("Scene \(scene.name)")
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }

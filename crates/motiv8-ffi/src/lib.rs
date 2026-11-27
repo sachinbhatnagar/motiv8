@@ -8,6 +8,7 @@ use motiv8_core::device::{
     Compressor, Eq, Gain, Mode, MonitorMix, Mv7State, Position, Setting, Tone,
 };
 use motiv8_core::manager::{HidBackend, Manager, ManagerEvent};
+use motiv8_core::presets::{AppRef, PresetError, Scene, SceneStore};
 use motiv8_core::protocol::DeviceError;
 use motiv8_core::session::{Session, SessionError};
 use motiv8_core::sim::SimBackend;
@@ -85,6 +86,27 @@ pub struct DeviceSnapshot {
     pub monitor_mix: Option<u8>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiAppRef {
+    pub bundle_id: String,
+    pub name: String,
+}
+
+/// A saved scene. An empty `id` asks `save_scene` to create a new one.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiScene {
+    pub id: String,
+    pub name: String,
+    pub mode: FfiMode,
+    pub gain_steps: Option<u8>,
+    pub eq: Option<FfiEq>,
+    pub compressor: Option<FfiCompressor>,
+    pub limiter: Option<bool>,
+    pub monitor_mix: u8,
+    pub headphone_volume_db: Option<i16>,
+    pub apps: Vec<FfiAppRef>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, uniffi::Enum)]
 pub enum FfiSetting {
     MicMute { on: bool },
@@ -116,6 +138,16 @@ pub enum FfiError {
     Invalid { message: String },
     #[error("{message}")]
     Io { message: String },
+    #[error("{message}")]
+    Scenes { message: String },
+}
+
+impl From<PresetError> for FfiError {
+    fn from(e: PresetError) -> Self {
+        Self::Scenes {
+            message: e.to_string(),
+        }
+    }
 }
 
 impl From<SessionError> for FfiError {
@@ -147,6 +179,7 @@ pub trait CoreListener: Send + Sync {
 pub struct Motiv8Core {
     manager: Mutex<Option<Manager>>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
+    scene_store: Mutex<Option<SceneStore>>,
 }
 
 impl Default for Motiv8Core {
@@ -154,6 +187,7 @@ impl Default for Motiv8Core {
         Self {
             manager: Mutex::new(None),
             sessions: Arc::new(Mutex::new(HashMap::new())),
+            scene_store: Mutex::new(None),
         }
     }
 }
@@ -210,6 +244,70 @@ impl Motiv8Core {
         self.session(&serial)?.identify().map_err(Into::into)
     }
 
+    /// Opens (or creates, with the built-ins) the scene store in `dir`.
+    pub fn open_scenes(&self, dir: String) -> Result<Vec<FfiScene>, FfiError> {
+        let store = SceneStore::open(dir)?;
+        let list = store.list().iter().map(scene_out).collect();
+        *self.scene_store.lock().expect("scenes") = Some(store);
+        Ok(list)
+    }
+
+    pub fn scenes(&self) -> Vec<FfiScene> {
+        self.with_scenes(|s| Ok(s.list().iter().map(scene_out).collect()))
+            .unwrap_or_default()
+    }
+
+    /// Inserts or updates a scene; returns it with its final id and trimmed name.
+    pub fn save_scene(&self, scene: FfiScene) -> Result<FfiScene, FfiError> {
+        let core_scene = scene_in(scene);
+        self.with_scenes(|s| Ok(scene_out(&s.save(core_scene)?)))
+    }
+
+    pub fn delete_scene(&self, id: String) -> Result<(), FfiError> {
+        self.with_scenes(|s| Ok(s.delete(&id)?))
+    }
+
+    /// What the mic is doing now, as an unsaved scene (empty id).
+    pub fn capture_scene(&self, serial: String, name: String) -> Result<FfiScene, FfiError> {
+        let state = self.session(&serial)?.state();
+        let mut scene = scene_out(&Scene::capture(&name, &state));
+        scene.id.clear();
+        Ok(scene)
+    }
+
+    /// Applies a saved scene, in order. Blocks (a mode change takes ~2 s).
+    pub fn apply_scene(&self, serial: String, id: String) -> Result<(), FfiError> {
+        let scene = self.with_scenes(|s| {
+            s.get(&id)
+                .cloned()
+                .ok_or(PresetError::NotFound(id.clone()).into())
+        })?;
+        let session = self.session(&serial)?;
+        scene.apply(&session).map_err(Into::into)
+    }
+
+    /// Id of the saved scene the mic currently matches, if any.
+    pub fn active_scene_id(&self, serial: String) -> Option<String> {
+        let state = self.session(&serial).ok()?.state();
+        self.with_scenes(|s| {
+            Ok(s.list()
+                .iter()
+                .find(|sc| sc.matches(&state))
+                .map(|sc| sc.id.clone()))
+        })
+        .ok()
+        .flatten()
+    }
+
+    pub fn export_scene(&self, id: String, path: String) -> Result<(), FfiError> {
+        self.with_scenes(|s| Ok(s.export(&id, &path)?))
+    }
+
+    /// Imports a `.motiv8scene` file; returns the scenes added.
+    pub fn import_scenes(&self, path: String) -> Result<Vec<FfiScene>, FfiError> {
+        self.with_scenes(|s| Ok(s.import(&path)?.iter().map(scene_out).collect()))
+    }
+
     /// Latest cached state, without talking to the mic.
     pub fn snapshot(&self, serial: String) -> Option<DeviceSnapshot> {
         let session = self.session(&serial).ok()?;
@@ -218,6 +316,17 @@ impl Motiv8Core {
 }
 
 impl Motiv8Core {
+    fn with_scenes<T>(
+        &self,
+        f: impl FnOnce(&mut SceneStore) -> Result<T, FfiError>,
+    ) -> Result<T, FfiError> {
+        let mut guard = self.scene_store.lock().expect("scenes");
+        let store = guard.as_mut().ok_or(FfiError::Scenes {
+            message: "scenes are not open".into(),
+        })?;
+        f(store)
+    }
+
     fn session(&self, serial: &str) -> Result<Arc<Session>, FfiError> {
         self.sessions
             .lock()
@@ -258,6 +367,86 @@ fn snapshot(serial: &str, s: &Mv7State) -> DeviceSnapshot {
         }),
         limiter: s.limiter,
         monitor_mix: s.monitor_mix.map(MonitorMix::position),
+    }
+}
+
+fn eq_out(e: Eq) -> FfiEq {
+    match e {
+        Eq::Flat => FfiEq::Flat,
+        Eq::HighPass => FfiEq::HighPass,
+        Eq::PresenceBoost => FfiEq::PresenceBoost,
+        Eq::HighPassAndPresenceBoost => FfiEq::HighPassAndPresenceBoost,
+    }
+}
+
+fn eq_in(e: FfiEq) -> Eq {
+    match e {
+        FfiEq::Flat => Eq::Flat,
+        FfiEq::HighPass => Eq::HighPass,
+        FfiEq::PresenceBoost => Eq::PresenceBoost,
+        FfiEq::HighPassAndPresenceBoost => Eq::HighPassAndPresenceBoost,
+    }
+}
+
+fn comp_out(c: Compressor) -> FfiCompressor {
+    match c {
+        Compressor::Off => FfiCompressor::Off,
+        Compressor::Light => FfiCompressor::Light,
+        Compressor::Medium => FfiCompressor::Medium,
+        Compressor::Heavy => FfiCompressor::Heavy,
+    }
+}
+
+fn comp_in(c: FfiCompressor) -> Compressor {
+    match c {
+        FfiCompressor::Off => Compressor::Off,
+        FfiCompressor::Light => Compressor::Light,
+        FfiCompressor::Medium => Compressor::Medium,
+        FfiCompressor::Heavy => Compressor::Heavy,
+    }
+}
+
+fn scene_out(s: &Scene) -> FfiScene {
+    FfiScene {
+        id: s.id.clone(),
+        name: s.name.clone(),
+        mode: mode_out(s.mode),
+        gain_steps: s.gain_steps,
+        eq: s.eq.map(eq_out),
+        compressor: s.compressor.map(comp_out),
+        limiter: s.limiter,
+        monitor_mix: s.monitor_mix,
+        headphone_volume_db: s.headphone_volume_db,
+        apps: s
+            .apps
+            .iter()
+            .map(|a| FfiAppRef {
+                bundle_id: a.bundle_id.clone(),
+                name: a.name.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn scene_in(s: FfiScene) -> Scene {
+    Scene {
+        id: s.id,
+        name: s.name,
+        mode: mode_in(s.mode),
+        gain_steps: s.gain_steps,
+        eq: s.eq.map(eq_in),
+        compressor: s.compressor.map(comp_in),
+        limiter: s.limiter,
+        monitor_mix: s.monitor_mix,
+        headphone_volume_db: s.headphone_volume_db,
+        apps: s
+            .apps
+            .into_iter()
+            .map(|a| AppRef {
+                bundle_id: a.bundle_id,
+                name: a.name,
+            })
+            .collect(),
     }
 }
 
@@ -381,5 +570,27 @@ mod tests {
             Err(FfiError::NotConnected)
         ));
         core.stop();
+    }
+
+    #[test]
+    fn scenes_round_trip_through_the_bridge() {
+        let dir =
+            std::env::temp_dir().join(format!("motiv8-ffi-{}", motiv8_core::presets::new_id()));
+        let core = Motiv8Core::new();
+        let seeded = core.open_scenes(dir.to_string_lossy().into()).unwrap();
+        assert_eq!(seeded.len(), 5);
+        let mut mine = seeded[0].clone();
+        mine.id.clear();
+        mine.name = " Late show ".into();
+        let saved = core.save_scene(mine).unwrap();
+        assert_eq!(saved.name, "Late show");
+        assert_eq!(core.scenes().len(), 6);
+        let file = dir.join("late.motiv8scene");
+        core.export_scene(saved.id.clone(), file.to_string_lossy().into())
+            .unwrap();
+        let added = core.import_scenes(file.to_string_lossy().into()).unwrap();
+        assert_eq!(added[0].name, "Late show 2");
+        core.delete_scene(saved.id).unwrap();
+        assert_eq!(core.scenes().len(), 6);
     }
 }

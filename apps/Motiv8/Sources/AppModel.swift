@@ -15,8 +15,14 @@ final class AppModel {
     var notice: String?
     let simulated: Bool
     let meter = LevelMeter()
+    /// Saved scenes, in the user's order.
+    var scenes: [FfiScene] = []
+    /// The saved scene the mic currently matches, if any.
+    var activeSceneId: String?
+    /// Scene being sent to the mic (mode changes take ~2 s).
+    var applyingSceneId: String?
 
-    @ObservationIgnored private let core = Motiv8Core()
+    @ObservationIgnored let core = Motiv8Core()
     @ObservationIgnored private var bridge: CoreBridge?
 
     init(simulated: Bool = ProcessInfo.processInfo.environment["MOTIV8_SIMULATED"] == "1"
@@ -33,6 +39,7 @@ final class AppModel {
         guard bridge == nil else { return }
         let bridge = CoreBridge(model: self)
         self.bridge = bridge
+        openScenes()
         do {
             try core.start(listener: bridge, simulated: simulated)
         } catch {
@@ -53,35 +60,10 @@ final class AppModel {
                 try core.set(serial: serial, setting: setting)
             } catch {
                 let fresh = core.snapshot(serial: serial)
-                let message = (error as? FfiError).map(Self.describe) ?? error.localizedDescription
+                let message = Self.describe(error)
                 await MainActor.run {
                     if let fresh { self.devices[serial] = fresh }
                     self.notice = message
-                }
-            }
-        }
-    }
-
-    /// Applies several settings in order (e.g. a scene), stopping at the first refusal.
-    func applyAll(_ settings: [FfiSetting]) {
-        guard let serial = device?.serial else { return }
-        if var snap = devices[serial] {
-            settings.forEach { snap.applyOptimistically($0) }
-            devices[serial] = snap
-        }
-        let core = self.core
-        Task.detached(priority: .userInitiated) {
-            for setting in settings {
-                do {
-                    try core.set(serial: serial, setting: setting)
-                } catch {
-                    let fresh = core.snapshot(serial: serial)
-                    let message = (error as? FfiError).map(Self.describe) ?? error.localizedDescription
-                    await MainActor.run {
-                        if let fresh { self.devices[serial] = fresh }
-                        self.notice = message
-                    }
-                    return
                 }
             }
         }
@@ -97,18 +79,25 @@ final class AppModel {
         apply(.micMute(on: !(device?.micMute ?? false)))
     }
 
-    nonisolated private static func describe(_ error: FfiError) -> String {
+    /// Plain-language message for anything the core throws.
+    nonisolated static func describe(_ error: Error) -> String {
+        guard let error = error as? FfiError else { return error.localizedDescription }
         switch error {
         case .Locked: return "Auto Level controls this. Switch to Manual first."
         case .Timeout: return "The mic didn't answer. Check the USB cable."
         case .Disconnected, .NotConnected: return "The mic was disconnected."
         case .Rejected(let message), .Invalid(let message), .Io(let message):
             return "The mic refused that change (\(message))."
+        case .Scenes(let message):
+            return message.prefix(1).uppercased() + message.dropFirst() + "."
         }
     }
 
     // Called by the bridge on the main actor.
-    fileprivate func upsert(_ snap: DeviceSnapshot) { devices[snap.serial] = snap }
+    fileprivate func upsert(_ snap: DeviceSnapshot) {
+        devices[snap.serial] = snap
+        refreshActiveScene()
+    }
     fileprivate func remove(_ serial: String) {
         devices.removeValue(forKey: serial)
         if selectedSerial == serial { selectedSerial = nil }

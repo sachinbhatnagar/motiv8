@@ -23,6 +23,8 @@ enum SnapshotRunner {
                 let name = scheme == .dark ? "dark" : "light"
                 render(PopoverView(), model: model, scheme: scheme,
                        size: nil, to: dir.appendingPathComponent("popover-\(name).png"))
+                render(MainWindowView(page: .scenes, scene: "podcast"), model: model, scheme: scheme,
+                       size: CGSize(width: 1100, height: 760), to: dir.appendingPathComponent("window-scene-podcast-\(name).png"))
                 for page in Page.allCases {
                     render(MainWindowView(page: page), model: model, scheme: scheme,
                            size: CGSize(width: 1100, height: 760),

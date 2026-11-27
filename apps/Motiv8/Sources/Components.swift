@@ -226,3 +226,37 @@ func mixLabel(_ position: UInt8?) -> String {
     if p == 13 { return "Centre" }
     return p < 13 ? "Towards mic" : "Towards playback"
 }
+
+/// Filled live-ink button for the main action of a view.
+struct PrimaryButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.liveInk)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.live))
+                .opacity(isEnabled ? 1 : 0.6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Hairline button for secondary actions.
+struct SecondaryButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.ink2)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
