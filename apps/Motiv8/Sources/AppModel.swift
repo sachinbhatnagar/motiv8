@@ -9,6 +9,8 @@ extension FfiSetting: @unchecked Sendable {}
 @MainActor
 @Observable
 final class AppModel {
+    static let shared = AppModel()
+
     private(set) var devices: [String: DeviceSnapshot] = [:]
     var selectedSerial: String?
     /// Last user-facing problem, shown briefly in the UI.

@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct Motiv8App: App {
-    @State private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel.shared
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("showInDock") private var showInDock = false
 

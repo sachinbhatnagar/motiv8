@@ -49,6 +49,9 @@ targets:
             UTTypeConformsTo: [public.json]
             UTTypeTagSpecification:
               public.filename-extension: [motiv8scene]
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.sachinbhatnagar.motiv8
+            CFBundleURLSchemes: [motiv8]
         CFBundleDocumentTypes:
           - CFBundleTypeName: Motiv8 Scene
             CFBundleTypeRole: Viewer

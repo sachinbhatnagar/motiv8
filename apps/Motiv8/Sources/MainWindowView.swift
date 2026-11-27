@@ -32,8 +32,8 @@ struct MainWindowView: View {
                 Group {
                     switch page {
                     case .scenes: ScenesPage(device: d, selected: initialScene ?? "current")
-                    case .automations: LaterPage(title: "AUTOMATIONS", text: "Switch scenes automatically when an app comes to the front. This arrives in Phase 6.")
-                    case .hotkeys: LaterPage(title: "HOTKEYS", text: "A global mute shortcut with toggle, push to talk and push to mute, plus scene shortcuts. This arrives in Phase 6.")
+                    case .automations: Scrolling { AutomationsPage() }
+                    case .hotkeys: Scrolling { HotkeysPage() }
                     case .device: DevicePage(device: d)
                     }
                 }
@@ -496,22 +496,30 @@ private struct SceneEditor: View {
             Rectangle().fill(Palette.seam).frame(height: 1)
             Text("Apply automatically").font(Typeface.ui(14, .semibold))
             if draft.apps.isEmpty {
-                Text("No apps yet. Choosing apps arrives with Automations in Phase 6.")
+                Text("Switch to this scene when one of these apps comes to the front.")
                     .font(Typeface.ui(12)).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(draft.apps, id: \.bundleId) { app in
-                    HStack {
-                        Text(app.name).font(Typeface.ui(13, .medium))
-                        Spacer()
-                        Button { draft.apps.removeAll { $0.bundleId == app.bundleId } } label: {
-                            Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
-                        }
-                        .buttonStyle(.plain).help("Remove \(app.name)")
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 8)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
-                }
             }
+            ForEach(draft.apps, id: \.bundleId) { app in
+                HStack(spacing: 10) {
+                    if let icon = Automations.icon(for: app.bundleId) { Image(nsImage: icon).resizable().frame(width: 22, height: 22) }
+                    Text(app.name).font(Typeface.ui(13, .medium))
+                    Spacer()
+                    Button { draft.apps.removeAll { $0.bundleId == app.bundleId } } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink3)
+                    }
+                    .buttonStyle(.plain).help("Remove \(app.name)")
+                }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
+            }
+            Button {
+                if let app = Automations.pickApp(), !draft.apps.contains(where: { $0.bundleId == app.bundleId }) {
+                    draft.apps.append(app)
+                }
+            } label: {
+                Label("Add app", systemImage: "plus").font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
+            }
+            .buttonStyle(.plain)
         }
     }
 

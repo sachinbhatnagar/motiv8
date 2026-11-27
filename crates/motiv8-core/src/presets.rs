@@ -25,6 +25,13 @@ pub const MAX_NAME_LEN: usize = 32;
 pub struct AppRef {
     pub bundle_id: String,
     pub name: String,
+    /// Rules can be paused without losing them.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -135,6 +142,13 @@ impl Scene {
     }
 
     /// Rejects values the mic can't take and names that would break the UI.
+    /// The enabled scene that should follow an app coming to the front.
+    pub fn for_app<'a>(scenes: &'a [Scene], bundle_id: &str) -> Option<&'a Scene> {
+        scenes
+            .iter()
+            .find(|s| s.apps.iter().any(|a| a.enabled && a.bundle_id == bundle_id))
+    }
+
     pub fn validate(&self) -> Result<(), PresetError> {
         let bad = |reason: &str| PresetError::Invalid {
             name: self.name.clone(),
@@ -198,6 +212,7 @@ pub fn built_in() -> Vec<Scene> {
     let app = |bundle_id: &str, name: &str| AppRef {
         bundle_id: bundle_id.into(),
         name: name.into(),
+        enabled: true,
     };
     vec![
         Scene {
@@ -387,6 +402,20 @@ mod tests {
         assert!(dir.join("scenes.json").exists());
         let again = SceneStore::open(&dir).unwrap();
         assert_eq!(again.list(), store.list());
+    }
+
+    #[test]
+    fn app_rules_pick_enabled_scenes_only() {
+        let mut scenes = built_in();
+        assert_eq!(
+            Scene::for_app(&scenes, "us.zoom.xos").unwrap().id,
+            "meetings"
+        );
+        scenes[3].apps[0].enabled = false;
+        assert!(Scene::for_app(&scenes, "us.zoom.xos").is_none());
+        assert!(Scene::for_app(&scenes, "com.apple.Safari").is_none());
+        let legacy = r#"{"bundle_id":"x","name":"X"}"#;
+        assert!(serde_json::from_str::<AppRef>(legacy).unwrap().enabled);
     }
 
     #[test]

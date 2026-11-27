@@ -90,6 +90,7 @@ pub struct DeviceSnapshot {
 pub struct FfiAppRef {
     pub bundle_id: String,
     pub name: String,
+    pub enabled: bool,
 }
 
 /// A saved scene. An empty `id` asks `save_scene` to create a new one.
@@ -286,6 +287,13 @@ impl Motiv8Core {
         scene.apply(&session).map_err(Into::into)
     }
 
+    /// Id of the enabled scene whose automation rule names this app, if any.
+    pub fn scene_for_app(&self, bundle_id: String) -> Option<String> {
+        self.with_scenes(|s| Ok(Scene::for_app(s.list(), &bundle_id).map(|sc| sc.id.clone())))
+            .ok()
+            .flatten()
+    }
+
     /// Id of the saved scene the mic currently matches, if any.
     pub fn active_scene_id(&self, serial: String) -> Option<String> {
         let state = self.session(&serial).ok()?.state();
@@ -423,6 +431,7 @@ fn scene_out(s: &Scene) -> FfiScene {
             .map(|a| FfiAppRef {
                 bundle_id: a.bundle_id.clone(),
                 name: a.name.clone(),
+                enabled: a.enabled,
             })
             .collect(),
     }
@@ -445,6 +454,7 @@ fn scene_in(s: FfiScene) -> Scene {
             .map(|a| AppRef {
                 bundle_id: a.bundle_id,
                 name: a.name,
+                enabled: a.enabled,
             })
             .collect(),
     }
@@ -592,5 +602,50 @@ mod tests {
         assert_eq!(added[0].name, "Late show 2");
         core.delete_scene(saved.id).unwrap();
         assert_eq!(core.scenes().len(), 6);
+    }
+}
+
+/// Parses a human setting (`"mute"`, `"on"`), shared with the CLI and URLs.
+#[uniffi::export]
+pub fn parse_setting(name: String, value: String) -> Result<FfiSetting, FfiError> {
+    let setting = motiv8_core::device::parse_setting(&name, &value)
+        .map_err(|message| FfiError::Invalid { message })?;
+    Ok(match setting {
+        Setting::MicMute(on) => FfiSetting::MicMute { on },
+        Setting::InputGain(g) => FfiSetting::GainSteps { steps: g.steps() },
+        Setting::HeadphoneVolumeDb(db) => FfiSetting::HeadphoneVolume { db },
+        Setting::Mode(m) => FfiSetting::Mode { mode: mode_out(m) },
+        Setting::PanelLock(on) => FfiSetting::PanelLock { on },
+        Setting::LedMeter(on) => FfiSetting::LedMeter { on },
+        Setting::LedDim(on) => FfiSetting::LedDim { on },
+        Setting::Eq(e) => FfiSetting::Eq { eq: eq_out(e) },
+        Setting::Compressor(c) => FfiSetting::Compressor {
+            compressor: comp_out(c),
+        },
+        Setting::Limiter(on) => FfiSetting::Limiter { on },
+        Setting::MonitorMix(m) => FfiSetting::MonitorMix {
+            position: m.position(),
+        },
+    })
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::*;
+
+    #[test]
+    fn parses_like_the_cli() {
+        assert_eq!(
+            parse_setting("mute".into(), "on".into()).unwrap(),
+            FfiSetting::MicMute { on: true }
+        );
+        assert_eq!(
+            parse_setting("gain".into(), "30".into()).unwrap(),
+            FfiSetting::GainSteps { steps: 20 }
+        );
+        assert!(matches!(
+            parse_setting("mix".into(), "99".into()),
+            Err(FfiError::Invalid { .. })
+        ));
     }
 }
