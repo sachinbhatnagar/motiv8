@@ -26,7 +26,7 @@ struct AboutPage: View {
                     Text("MOTIV8").font(Typeface.head(Self.titleSize)).tracking(-0.5).lineLimit(1).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("A native control app for the Shure MV7.").font(Typeface.ui(15)).foregroundStyle(Palette.ink2)
+                    Text("Everything your MV7 can do, plus the things it never could.").font(Typeface.ui(15)).foregroundStyle(Palette.ink2)
                     Text(version).font(Typeface.ui(12)).foregroundStyle(Palette.ink3).textSelection(.enabled)
                 }
             }
