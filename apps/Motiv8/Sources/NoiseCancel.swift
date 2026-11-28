@@ -12,10 +12,7 @@ private let log = Logger(subsystem: "io.github.sachinbhatnagar.motiv8", category
 enum Motiv8MicDriver {
     static let bridgeUID = "io.github.sachinbhatnagar.motiv8.bridge"
     static let micUID = "io.github.sachinbhatnagar.motiv8.mic"
-    static let bundleName = "Motiv8Mic.driver"
-    static let installDir = "/Library/Audio/Plug-Ins/HAL"
-    static var installedURL: URL { URL(fileURLWithPath: installDir).appendingPathComponent(bundleName) }
-    static var bundledURL: URL? { Bundle.main.url(forResource: "Motiv8Mic", withExtension: "driver") }
+    // Installed by the Motiv8 .pkg into /Library/Audio/Plug-Ins/HAL (scripts/release.sh).
 
     static func device(uid: String) -> AudioDeviceID? {
         var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
@@ -49,10 +46,6 @@ enum Motiv8MicDriver {
         }
         return err == noErr && id != kAudioObjectUnknown ? id : nil
     }
-
-    static func bundleVersion(at url: URL) -> Int? {
-        (Bundle(url: url)?.infoDictionary?["CFBundleVersion"] as? String).flatMap(Int.init)
-    }
 }
 
 /// Noise cancellation state for the UI: driver install, current level, pipeline status.
@@ -66,7 +59,6 @@ final class NoiseCancel {
     }
 
     private(set) var status: Status = .notInstalled
-    private(set) var installing = false
     /// Strength now; scenes set it on apply, the editors set it directly.
     var level: FfiNoise {
         didSet {
@@ -76,11 +68,6 @@ final class NoiseCancel {
         }
     }
     var isInstalled: Bool { status != .notInstalled }
-    var updateAvailable: Bool {
-        guard let b = Motiv8MicDriver.bundledURL.flatMap(Motiv8MicDriver.bundleVersion),
-              let i = Motiv8MicDriver.bundleVersion(at: Motiv8MicDriver.installedURL) else { return false }
-        return b > i
-    }
 
     @ObservationIgnored private let pipeline = NoisePipeline()
     @ObservationIgnored private var micDevice: AudioDeviceID?
@@ -150,51 +137,6 @@ final class NoiseCancel {
         var running: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         return AudioObjectGetPropertyData(id, &a, 0, nil, &size, &running) == noErr && running != 0
-    }
-
-    // MARK: Install
-
-    /// Copies the bundled driver into /Library/Audio/Plug-Ins/HAL and restarts
-    /// Core Audio. macOS asks for an administrator password.
-    func install() async -> Bool {
-        guard let src = Motiv8MicDriver.bundledURL else { return false }
-        let dst = Motiv8MicDriver.installDir
-        let cmd = "rm -rf \(q(Motiv8MicDriver.installedURL.path)) && mkdir -p \(q(dst)) && "
-            + "cp -R \(q(src.path)) \(q(dst + "/")) && launchctl kickstart -k system/com.apple.audio.coreaudiod"
-        return await runPrivileged(cmd, prompt: "Motiv8 wants to install Motiv8 Mic, a noise-cancelled microphone other apps can use.")
-    }
-
-    func uninstall() async -> Bool {
-        let cmd = "rm -rf \(q(Motiv8MicDriver.installedURL.path)) && launchctl kickstart -k system/com.apple.audio.coreaudiod"
-        stop()
-        return await runPrivileged(cmd, prompt: "Motiv8 wants to remove Motiv8 Mic.")
-    }
-
-    private func runPrivileged(_ shell: String, prompt: String) async -> Bool {
-        installing = true
-        defer { installing = false }
-        let script = "do shell script \"\(esc(shell))\" with prompt \"\(esc(prompt))\" with administrator privileges"
-        let ok = await Task.detached { () -> Bool in
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            p.arguments = ["-e", script]
-            do { try p.run(); p.waitUntilExit() } catch { return false }
-            return p.terminationStatus == 0
-        }.value
-        // Core Audio needs a moment to come back and publish the devices.
-        for _ in 0..<20 {
-            try? await Task.sleep(for: .milliseconds(250))
-            refresh()
-            if isInstalled == FileManager.default.fileExists(atPath: Motiv8MicDriver.installedURL.path) { break }
-        }
-        return ok
-    }
-
-    /// Single-quotes for the shell.
-    private func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-    /// Escapes for an AppleScript string literal.
-    private func esc(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 }
 
@@ -275,7 +217,7 @@ final class NoisePipeline: @unchecked Sendable {
     private let raw = FloatRing(capacity: 96_000)
     private let out = FloatRing(capacity: 48_000)
     private let wake = DispatchSemaphore(value: 0)
-    private let dn: OpaquePointer? = m8dn_new()
+    private let dn: OpaquePointer? = Bundle.main.path(forResource: "DeepFilterNet3_onnx", ofType: "tar.gz").flatMap { m8dn_new($0) }
     private let running = Flag()
     private let primed = Flag()
     private var capture: AVAudioEngine?
@@ -451,23 +393,15 @@ struct NoiseField: View {
                 Text(noise.statusLine).font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
             }
             PosterSegmented(options: FfiNoise.allCases.map { ($0, $0.label) }, selection: selection) { onPick($0) }
-            if !noise.isInstalled {
-                HStack(spacing: 6) {
-                    Text("Works through Motiv8 Mic, a microphone other apps can pick.")
-                        .font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
-                    Button(noise.installing ? "Installing..." : "Install") { Task { await noise.install() } }
-                        .buttonStyle(.plain).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
-                        .disabled(noise.installing)
-                }
-            }
+            Text("Applies to Motiv8 Mic, the microphone to pick in Zoom, OBS and other apps.")
+                .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
         }
     }
 }
 
-/// Device page section: install state and the one thing users must do (pick Motiv8 Mic).
+/// Device page section: what Motiv8 Mic is, and whether it's working.
 struct Motiv8MicSection: View {
     @State private var noise = NoiseCancel.shared
-    @State private var confirmRemove = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -477,24 +411,11 @@ struct Motiv8MicSection: View {
             HStack(spacing: 10) {
                 Circle().fill(noise.status == .running ? Palette.signal : Palette.ink3).frame(width: 7, height: 7)
                 Text(noise.statusLine).font(Typeface.ui(12, .semibold))
-                Spacer()
-                if noise.isInstalled {
-                    if noise.updateAvailable {
-                        SecondaryButton(title: "Update") { Task { await noise.install() } }
-                    }
-                    SecondaryButton(title: "Remove...") { confirmRemove = true }
-                } else {
-                    PrimaryButton(title: noise.installing ? "Installing..." : "Install Motiv8 Mic") { Task { await noise.install() } }
-                        .disabled(noise.installing)
-                }
             }
-            Text("Installing asks for your administrator password and restarts Mac audio for a second.")
-                .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
-        }
-        .confirmationDialog("Remove Motiv8 Mic?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) { Task { await noise.uninstall() } }
-        } message: {
-            Text("Apps using it will need another microphone.")
+            if !noise.isInstalled {
+                Text("Motiv8 Mic is missing. Run the Motiv8 installer again to add it back.")
+                    .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
+            }
         }
     }
 }

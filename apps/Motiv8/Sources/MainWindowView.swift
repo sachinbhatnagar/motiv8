@@ -17,6 +17,7 @@ enum Page: String, CaseIterable, Identifiable {
 
 struct MainWindowView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.isSnapshot) private var isSnapshot
     @State private var page: Page
     private let initialScene: String?
 
@@ -56,8 +57,15 @@ struct MainWindowView: View {
         .overlay(alignment: .bottom) { NoticeBar() }
         .frame(minWidth: 960, minHeight: 680)
         .task { model.start() }
-        .onAppear { model.meter.acquire() }
-        .onDisappear { model.meter.release() }
+        .onAppear {
+            model.meter.acquire()
+            // Dock icon only while the window is open; the menu bar is home otherwise.
+            if !isSnapshot { NSApp.setActivationPolicy(.regular); NSApp.activate() }
+        }
+        .onDisappear {
+            model.meter.release()
+            if !isSnapshot { NSApp.setActivationPolicy(.accessory) }
+        }
     }
 }
 
@@ -650,7 +658,6 @@ private struct DevicePage: View {
     @Environment(AppModel.self) private var model
     let device: DeviceSnapshot
     @AppStorage("appearance") private var appearance = "system"
-    @AppStorage("showInDock") private var showInDock = false
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -682,10 +689,6 @@ private struct DevicePage: View {
                                 if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                             } catch { model.notice = "Couldn't change the login item: \(error.localizedDescription)" }
                             openAtLogin = SMAppService.mainApp.status == .enabled
-                        }
-                        PosterCheck(title: "Show icon in the Dock", isOn: showInDock) { on in
-                            showInDock = on
-                            NSApp.setActivationPolicy(on ? .regular : .accessory)
                         }
                         HStack(spacing: 12) {
                             PosterCheck(title: "Check for updates automatically", isOn: Updater.shared.automaticallyChecks) {

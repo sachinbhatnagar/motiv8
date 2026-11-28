@@ -43,4 +43,11 @@ xcodebuild -create-xcframework \
   -library "$OUT/universal/libmotiv8_ffi.a" -headers "$HDR" \
   -output "$OUT/Motiv8Core.xcframework" >/dev/null
 
+# The DFN3 model ships once as an app resource (not inside each architecture).
+MODEL="$(cargo metadata --format-version 1 | python3 -c 'import json,sys,os
+m=json.load(sys.stdin)
+p=next(p for p in m["packages"] if p["name"]=="deep_filter")
+print(os.path.normpath(os.path.join(os.path.dirname(p["manifest_path"]),"../models/DeepFilterNet3_onnx.tar.gz")))')"
+cp "$MODEL" "$GEN/DeepFilterNet3_onnx.tar.gz"
+
 echo "Built $OUT/Motiv8Core.xcframework and $GEN/motiv8_ffi.swift"

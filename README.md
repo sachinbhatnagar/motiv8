@@ -4,7 +4,7 @@ A native, premium macOS companion app for the **Shure MV7** microphone, built as
 
 > Motiv8 is an independent project. It is not affiliated with or endorsed by Shure Inc. "Shure", "MV7" and "MOTIV" are trademarks of Shure Inc.
 
-**Status:** feature-complete v0.1 (Phases 0-7). Releases are signed, notarized DMGs with Sparkle updates once the Developer ID is in place; see `scripts/release.sh`.
+**Status:** feature-complete v0.1 (Phases 0-8), including Motiv8 Mic noise cancellation. Releases are one signed, notarized installer package (app plus the Motiv8 Mic audio driver) with Sparkle updates; see `scripts/release.sh`. For development, `scripts/install-driver.sh` installs the driver locally.
 
 ## Highlights (planned for v1)
 

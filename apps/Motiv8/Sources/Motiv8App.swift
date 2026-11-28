@@ -5,11 +5,10 @@ struct Motiv8App: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel.shared
     @AppStorage("appearance") private var appearance = "system"
-    @AppStorage("showInDock") private var showInDock = false
 
     init() {
-        NSApplication.shared.setActivationPolicy(
-            UserDefaults.standard.bool(forKey: "showInDock") ? .regular : .accessory)
+        // Menu-bar app: no Dock icon until the main window opens (MainWindowView).
+        NSApplication.shared.setActivationPolicy(.accessory)
         #if DEBUG
         if let dir = SnapshotRunner.outputDir {
             let model = self._model.wrappedValue

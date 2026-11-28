@@ -12,9 +12,15 @@ rust-version = "1.85"
 
 
 [profile.release]
-# codegen-units = 1 is avoided: with Xcode 27's ld it yields host proc-macro
-# dylibs that fail to load ("mis-aligned LINKEDIT string pool").
-lto = "thin"
+# Full LTO and one codegen unit shrink the noise engine. Host proc-macros are
+# kept safe by the build-override section below.
+lto = "fat"
+codegen-units = 1
+
+# Third-party code (mostly the tract inference engine) is built for size; the
+# denoiser still runs far under 1% CPU.
+[profile.release.package."*"]
+opt-level = "s"
 
 # DeepFilterNet must run in real time even in Debug app builds: optimise
 # dependencies (not our own crates) in the dev profile too.

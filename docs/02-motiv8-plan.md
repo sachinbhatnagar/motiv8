@@ -18,7 +18,7 @@ Protocol facts come from `docs/01-motiv-reverse-engineering.md`. Decisions below
 | Noise cancellation | In v1 (2026-11-28). "Motiv8 Mic" virtual input: DeepFilterNet 3 (Rust, tract, embedded model) on the MV7 signal. Strength per scene: Off / Light (12 dB) / Medium (24 dB) / Strong (unlimited). Always passes the MV7 through, so apps stay pointed at it. |
 | Out of v1 | Firmware flashing (show versions only). |
 | Privacy | Zero telemetry. Only network use is Sparkle update checks. |
-| Release | MIT, GitHub, notarized DMG + Sparkle. Developer ID cert obtained before first public release. |
+| Release | MIT, GitHub, notarized `.pkg` (app + Motiv8 Mic driver) + Sparkle package updates. Developer ID Application and Installer certs needed. |
 | Quality | TDD. Simulated MV7 built from real transcripts. Hardware-in-the-loop (HIL) suite behind a feature flag. |
 
 ## 2. Architecture
@@ -104,7 +104,7 @@ Each phase ends with its exit criteria met and a commit. HIL = run with the MV7 
 **Phase 8 - Noise cancellation (v1).**
 - Core: `noise` level on scenes (serde default Off); C ABI `m8dn_*` in motiv8-ffi wrapping DeepFilterNet's `DfTract` (480-sample hops at 48 kHz, attenuation limit per level).
 - Driver `Motiv8Mic.driver` (AudioServerPlugIn, C): hidden output device "Motiv8 Bridge" and input device "Motiv8 Mic" on one shared 48 kHz clock and ring buffer. Silence when nothing writes.
-- App: `NoiseBridge` captures the MV7, resamples to 48 kHz on a worker thread, denoises, renders into the Bridge. Driver installed in-app on first enable (admin password, coreaudiod restart), uninstall on the Device page.
+- App: `NoiseBridge` captures the MV7, resamples to 48 kHz on a worker thread, denoises, renders into the Bridge. Shipped in a signed `.pkg` with the app (2026-11-28): the installer asks for the admin password once and restarts coreaudiod; no install UI in the app. Model loaded from an app resource, dependencies built for size (app 33 MB, package 17 MB).
 - Exit: Motiv8 Mic selectable in Zoom/OBS, levels audibly change Off to Strong, CPU under 3%, added latency under 60 ms.
 
 **Later:** optional firmware flashing.

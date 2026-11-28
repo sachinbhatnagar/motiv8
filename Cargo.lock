@@ -802,6 +802,7 @@ dependencies = [
  "deep_filter",
  "motiv8-core",
  "ndarray",
+ "serde_json",
  "thiserror 2.0.21",
  "uniffi",
 ]

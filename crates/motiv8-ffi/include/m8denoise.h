@@ -5,7 +5,8 @@
 
 typedef struct M8Denoiser M8Denoiser;
 
-M8Denoiser *m8dn_new(void);
+// model: path to DeepFilterNet3_onnx.tar.gz. Returns NULL if it can't be loaded.
+M8Denoiser *m8dn_new(const char *model);
 size_t m8dn_hop_size(const M8Denoiser *dn);
 void m8dn_set_attenuation(const M8Denoiser *dn, float db);
 int m8dn_process(M8Denoiser *dn, const float *input, float *output);

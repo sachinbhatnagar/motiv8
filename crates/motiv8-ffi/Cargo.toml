@@ -10,11 +10,15 @@ rust-version.workspace = true
 motiv8-core = { version = "0.1.0", path = "../motiv8-core" }
 thiserror = "2.0.21"
 uniffi = "0.33.0"
-# DeepFilterNet 3 with the tract backend and its model embedded (MIT/Apache-2.0).
-deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", tag = "v0.5.6", default-features = false, features = ["tract", "default-model"] }
+# DeepFilterNet 3 with the tract backend (MIT/Apache-2.0). The model ships once as an
+# app resource (scripts/build-core.sh copies it) instead of inside each architecture.
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", tag = "v0.5.6", default-features = false, features = ["tract"] }
 ndarray = "0.15"
 
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]
 name = "motiv8_ffi"
 
+
+[dev-dependencies]
+serde_json = "1"
