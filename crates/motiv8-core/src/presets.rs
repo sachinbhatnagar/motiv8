@@ -53,7 +53,8 @@ impl NoiseLevel {
             NoiseLevel::Off => 0.0,
             NoiseLevel::Light => 12.0,
             NoiseLevel::Medium => 24.0,
-            NoiseLevel::Strong => 100.0,
+            // Unlimited (100 dB) starts to eat into the voice; 36 dB keeps it natural.
+            NoiseLevel::Strong => 36.0,
         }
     }
 }
@@ -485,6 +486,7 @@ mod tests {
         let text = fs::read_to_string(dir.join("scenes.json")).unwrap();
         assert!(text.contains(r#""noise": "strong""#), "{text}");
         assert_eq!(NoiseLevel::Light.attenuation_db(), 12.0);
+        assert_eq!(NoiseLevel::Strong.attenuation_db(), 36.0);
     }
 
     #[test]

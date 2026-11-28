@@ -15,7 +15,7 @@ Protocol facts come from `docs/01-motiv-reverse-engineering.md`. Decisions below
 | Parity | Gain, mute, Manual/Auto Level (position x tone), EQ, compressor, limiter, monitor mix, panel lock, LED meter/dim, presets, sample-rate mismatch warning, launch at login. |
 | New in v1 | Global mute hotkey (toggle / push-to-talk / push-to-mute) with HUD. Live input meter. Per-app auto presets (sticky). Shortcuts (App Intents), `motiv8` CLI, `motiv8://` URLs. Scene presets. Identify mic. Headphone volume. |
 | Presets | JSON in `~/Library/Application Support/Motiv8`. Scene import/export removed (2026-11-28). MOTIV import dropped (2026-11-27): MOTIV never exported presets to files and only kept them in Chromium IndexedDB; no real data to test against. |
-| Noise cancellation | In v1 (2026-11-28). "Motiv8 Mic" virtual input: DeepFilterNet 3 (Rust, tract, embedded model) on the MV7 signal. Strength per scene: Off / Light (12 dB) / Medium (24 dB) / Strong (unlimited). Always passes the MV7 through, so apps stay pointed at it. |
+| Noise cancellation | In v1 (2026-11-28). "Motiv8 Mic" virtual input: DeepFilterNet 3 (Rust, tract, embedded model) on the MV7 signal. Strength per scene: Off / Light (12 dB) / Medium (24 dB) / Strong (36 dB; unlimited damaged the voice in testing). Always passes the MV7 through, so apps stay pointed at it. |
 | Out of v1 | Firmware flashing (show versions only). |
 | Privacy | Zero telemetry. Only network use is Sparkle update checks. |
 | Release | MIT, GitHub, notarized `.pkg` (app + Motiv8 Mic driver) + Sparkle package updates. Developer ID Application and Installer certs needed. |
