@@ -1,8 +1,20 @@
 import SwiftUI
 
+/// Opens the main window and rolls the menu-bar panel up, so only one of them is on screen.
+@MainActor
+struct OpenMainWindow: DynamicProperty {
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
+
+    func callAsFunction() {
+        dismiss()
+        openWindow(id: "main")
+        NSApp.activate()
+    }
+}
+
 struct PopoverView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Group {
@@ -23,7 +35,7 @@ struct PopoverView: View {
 
 private struct ConnectedPopover: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
+    private let openMain = OpenMainWindow()
     let device: DeviceSnapshot
 
     var body: some View {
@@ -88,7 +100,7 @@ private struct ConnectedPopover: View {
             HStack {
                 FieldLabel(text: "Scenes")
                 Spacer()
-                Button("Edit") { openWindow(id: "main"); NSApp.activate() }
+                Button("Edit") { openMain() }
                     .buttonStyle(.plain).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.link)
             }
             .padding(.horizontal, 10).padding(.bottom, 6)
@@ -254,11 +266,11 @@ private struct Readouts: View {
 }
 
 private struct Footer: View {
-    @Environment(\.openWindow) private var openWindow
+    private let openMain = OpenMainWindow()
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { openWindow(id: "main"); NSApp.activate() } label: {
+            Button { openMain() } label: {
                 HStack(spacing: 6) {
                     Text("Open Motiv8").font(Typeface.ui(12, .semibold))
                     Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.ink2)
