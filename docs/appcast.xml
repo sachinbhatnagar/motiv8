@@ -6,5 +6,13 @@
     <description>Motiv8 updates</description>
     <language>en</language>
     <!-- items -->
+    <item>
+      <title>Version 0.1.0</title>
+      <pubDate>Sat, 28 Nov 2026 12:28:37 +0000</pubDate>
+      <sparkle:version>46</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/sachinbhatnagar/motiv8/releases/download/v0.1.0/Motiv8-0.1.0.pkg" sparkle:installationType="package" sparkle:edSignature="gDrwOcMtOsB2Fzcc7euuTv6m0RYtoH1za2fGxKSyJkYYU1McbGxPyusLPI29TwI/GDFWZegOva8YlVaVWVbzBQ==" length="17619260" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
