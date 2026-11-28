@@ -166,8 +166,8 @@ private struct TopBar: View {
             Text("Shure MV7").font(Typeface.ui(13, .semibold)).foregroundStyle(Palette.ink)
             Text(meta).font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
             Spacer()
-            IconButton(systemImage: "dot.radiowaves.left.and.right", help: "Flash the mic's lights") { model.identify() }
         }
+        .frame(minHeight: 28)   // same bar height as before the identify button moved to Device
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
     }
 
