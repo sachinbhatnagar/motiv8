@@ -13,3 +13,6 @@ xcuserdata/
 # macOS / tooling
 .DS_Store
 codedb.snapshot
+
+# Personal signing for Debug builds
+/apps/Motiv8/Config/Local.xcconfig

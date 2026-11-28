@@ -1,0 +1,6 @@
+// Debug signing. Put your own identity in Config/Local.xcconfig (gitignored) so
+// macOS keeps the microphone permission between rebuilds, e.g.
+//   M8_SIGN_IDENTITY = Apple Development
+//   M8_TEAM = ABCDE12345
+// Without it, Debug builds are signed ad hoc.
+#include? "Local.xcconfig"

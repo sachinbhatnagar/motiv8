@@ -23,6 +23,8 @@ targets:
   Motiv8:
     type: application
     platform: macOS
+    configFiles:
+      Debug: Config/Debug.xcconfig
     sources:
       - path: Sources
       - path: Resources
@@ -66,7 +68,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.sachinbhatnagar.motiv8
         CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_IDENTITY: "$(M8_SIGN_IDENTITY:default=-)"
+        DEVELOPMENT_TEAM: "$(M8_TEAM)"
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Resources/Motiv8.entitlements

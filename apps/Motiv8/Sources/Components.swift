@@ -132,7 +132,6 @@ struct PosterSlider: View {
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
-        .overlay { if focused { RoundedRectangle(cornerRadius: 4).strokeBorder(Palette.live.opacity(0.6), lineWidth: 2).padding(-3) } }
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.downArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }

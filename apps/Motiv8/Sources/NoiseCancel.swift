@@ -479,11 +479,12 @@ struct NoiseField: View {
             HStack {
                 FieldLabel(text: "Noise cancellation")
                 Spacer()
-                Text(noise.statusLine).font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
+                if let badge = noise.badge {
+                    Text(badge).font(Typeface.ui(11, .semibold))
+                        .foregroundStyle(noise.status == .running ? Palette.signal : Palette.ink3)
+                }
             }
             PosterSegmented(options: FfiNoise.allCases.map { ($0, $0.label) }, selection: selection) { onPick($0) }
-            Text("Applies to Motiv8 Mic, the microphone to pick in Zoom, OBS and other apps.")
-                .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
         }
     }
 }
@@ -510,11 +511,20 @@ struct Motiv8MicSection: View {
 }
 
 extension NoiseCancel {
+    /// Short tag next to the editors' Noise cancellation label; nothing when idle.
+    var badge: String? {
+        switch status {
+        case .idle: return nil
+        case .running: return "Active"
+        default: return statusLine
+        }
+    }
+
     var statusLine: String {
         switch status {
         case .notInstalled: return "Not installed"
-        case .idle: return "Ready, no app is using it"
-        case .running: return "On, \(level.label.lowercased())"
+        case .idle: return "Ready"
+        case .running: return "Active"
         case .noPermission: return "Needs microphone access"
         case .noDevice: return "Waiting for the MV7"
         case .failed(let why): return "Stopped: \(why)"
