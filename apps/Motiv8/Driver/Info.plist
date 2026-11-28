@@ -15,15 +15,13 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.1</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>MacOSX</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
+	<string>2</string>
 	<key>CFPlugInFactories</key>
 	<dict>
 		<key>0B8F94EA-3A38-42A6-9945-43CA1CCC8641</key>
@@ -36,5 +34,7 @@
 			<string>0B8F94EA-3A38-42A6-9945-43CA1CCC8641</string>
 		</array>
 	</dict>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
 </dict>
 </plist>

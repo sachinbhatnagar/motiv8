@@ -76,6 +76,13 @@ final class NoiseCancel {
     private init() {
         level = FfiNoise(key: UserDefaults.standard.string(forKey: "noiseLevel")) ?? .off
         pipeline.setAttenuation(noiseAttenuationDb(level: level))
+        pipeline.onConfigurationChange = {
+            MainActor.assumeIsolated {
+                log.notice("noise: audio configuration changed, restarting")
+                NoiseCancel.shared.stop()
+                NoiseCancel.shared.refresh()
+            }
+        }
     }
 
     /// Re-checks the driver and (re)starts the pipeline when an app is using Motiv8 Mic.
@@ -223,6 +230,10 @@ final class NoisePipeline: @unchecked Sendable {
     private var capture: AVAudioEngine?
     private var render: AVAudioEngine?
     private var worker: Thread?
+    private var observers: [NSObjectProtocol] = []
+    /// Called on the main queue when an engine's device format changes (e.g. an
+    /// app switches Motiv8 Mic to 44.1 kHz); the owner restarts the pipeline.
+    var onConfigurationChange: (() -> Void)?
 
     var isRunning: Bool { running.get() }
 
@@ -296,11 +307,17 @@ final class NoisePipeline: @unchecked Sendable {
         }
         capture = cap
         render = ren
+        observers = [cap, ren].map { engine in
+            NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
+                                                   queue: .main) { [weak self] _ in self?.onConfigurationChange?() }
+        }
     }
 
     func stop() {
         guard running.exchange(false) else { return }
         wake.signal()
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         capture?.stop(); render?.stop()
         capture = nil; render = nil; worker = nil
     }

@@ -35,7 +35,6 @@
 #define kMicName CFSTR("Motiv8 Mic")
 #define kMicUID CFSTR("io.github.sachinbhatnagar.motiv8.mic")
 
-#define kSampleRate 48000.0
 #define kChannels 1u
 #define kBytesPerFrame (sizeof(Float32) * kChannels)
 #define kZeroTimeStampPeriod 16384u
@@ -58,7 +57,23 @@ static pthread_mutex_t gStateMutex = PTHREAD_MUTEX_INITIALIZER;
 // Shared clock. gAnchorHostTime is set when the first of the two devices
 // starts IO and kept until both have stopped.
 static _Atomic UInt64 gAnchorHostTime = 0;
-static Float64 gHostTicksPerFrame = 0.0;
+static _Atomic double gHostTicksPerFrame = 0.0;
+static Float64 gHostTicksPerSecond = 0.0;
+
+// Sample rate shared by both devices. Apps such as Audacity open inputs at
+// 44.1 kHz, so both common rates are offered; a change on either device moves
+// both through the HAL's configuration-change handshake.
+static const Float64 kSampleRates[] = {44100.0, 48000.0};
+#define kSampleRateCount ((UInt32)(sizeof(kSampleRates) / sizeof(kSampleRates[0])))
+static _Atomic double gSampleRate = 48000.0;
+static Float64 gPendingRate = 48000.0; // guarded by gStateMutex
+
+static Float64 CurrentRate(void) { return atomic_load(&gSampleRate); }
+static bool IsSupportedRate(Float64 rate) {
+    for (UInt32 i = 0; i < kSampleRateCount; i++)
+        if (kSampleRates[i] == rate) return true;
+    return false;
+}
 static UInt32 gBridgeIORefs = 0; // guarded by gStateMutex
 static UInt32 gMicIORefs = 0;    // guarded by gStateMutex
 static _Atomic bool gBridgeRunning = false;
@@ -84,7 +99,7 @@ static AudioObjectID DeviceOfStream(AudioObjectID stream) {
 static AudioStreamBasicDescription StreamFormat(void) {
     AudioStreamBasicDescription f;
     memset(&f, 0, sizeof(f));
-    f.mSampleRate = kSampleRate;
+    f.mSampleRate = CurrentRate();
     f.mFormatID = kAudioFormatLinearPCM;
     f.mFormatFlags = kAudioFormatFlagsNativeFloatPacked;
     f.mBytesPerPacket = (UInt32)kBytesPerFrame;
@@ -96,7 +111,7 @@ static AudioStreamBasicDescription StreamFormat(void) {
 }
 
 static bool FormatIsSupported(const AudioStreamBasicDescription *f) {
-    return f->mSampleRate == kSampleRate && f->mFormatID == kAudioFormatLinearPCM &&
+    return IsSupportedRate(f->mSampleRate) && f->mFormatID == kAudioFormatLinearPCM &&
            f->mFormatFlags == kAudioFormatFlagsNativeFloatPacked && f->mChannelsPerFrame == kChannels &&
            f->mBitsPerChannel == 32 && f->mBytesPerFrame == kBytesPerFrame && f->mFramesPerPacket == 1;
 }
@@ -244,7 +259,8 @@ static OSStatus M8_Initialize(AudioServerPlugInDriverRef inDriver, AudioServerPl
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     Float64 ticksPerSecond = 1.0e9 * (Float64)tb.denom / (Float64)tb.numer;
-    gHostTicksPerFrame = ticksPerSecond / kSampleRate;
+    gHostTicksPerSecond = ticksPerSecond;
+    atomic_store(&gHostTicksPerFrame, ticksPerSecond / CurrentRate());
     m8ring_init(&gRing);
     atomic_store(&gAnchorHostTime, mach_absolute_time());
     return kAudioHardwareNoError;
@@ -282,6 +298,29 @@ static OSStatus M8_PerformDeviceConfigurationChange(AudioServerPlugInDriverRef i
     (void)inChangeAction; (void)inChangeInfo;
     if (inDriver != gDriverRef) return kAudioHardwareBadObjectError;
     if (!IsDevice(inDeviceObjectID)) return kAudioHardwareBadObjectError;
+    // The HAL has stopped IO on this device. Apply the pending rate once; the
+    // second device's call finds it already applied.
+    pthread_mutex_lock(&gStateMutex);
+    if (gPendingRate != CurrentRate()) {
+        atomic_store(&gSampleRate, gPendingRate);
+        atomic_store(&gHostTicksPerFrame, gHostTicksPerSecond / gPendingRate);
+        m8ring_reset(&gRing);
+        atomic_store(&gAnchorHostTime, mach_absolute_time());
+    }
+    pthread_mutex_unlock(&gStateMutex);
+    return kAudioHardwareNoError;
+}
+
+/// Asks the HAL to move both devices to `rate`. Returns an error for rates we don't offer.
+static OSStatus RequestRate(Float64 rate) {
+    if (!IsSupportedRate(rate)) return kAudioDeviceUnsupportedFormatError;
+    if (rate == CurrentRate()) return kAudioHardwareNoError;
+    pthread_mutex_lock(&gStateMutex);
+    gPendingRate = rate;
+    pthread_mutex_unlock(&gStateMutex);
+    if (gHost == NULL) return kAudioHardwareUnspecifiedError;
+    gHost->RequestDeviceConfigurationChange(gHost, kObjectID_Bridge, 0, NULL);
+    gHost->RequestDeviceConfigurationChange(gHost, kObjectID_Mic, 0, NULL);
     return kAudioHardwareNoError;
 }
 
@@ -466,7 +505,7 @@ static OSStatus Device_GetPropertyDataSize(AudioObjectID dev, const AudioObjectP
         *outSize = sizeof(Float64);
         return kAudioHardwareNoError;
     case kAudioDevicePropertyAvailableNominalSampleRates:
-        *outSize = sizeof(AudioValueRange);
+        *outSize = kSampleRateCount * (UInt32)sizeof(AudioValueRange);
         return kAudioHardwareNoError;
     case kAudioDevicePropertyPreferredChannelsForStereo:
         *outSize = 2 * sizeof(UInt32);
@@ -554,18 +593,20 @@ static OSStatus Device_GetPropertyData(AudioObjectID dev, const AudioObjectPrope
         PUT_U32(kZeroTimeStampPeriod);
     case kAudioDevicePropertyNominalSampleRate:
         if (inSize < sizeof(Float64)) return kAudioHardwareBadPropertySizeError;
-        *(Float64 *)out = kSampleRate;
+        *(Float64 *)out = CurrentRate();
         *outSize = sizeof(Float64);
         return kAudioHardwareNoError;
     case kAudioDevicePropertyAvailableNominalSampleRates:
-        if (inSize >= sizeof(AudioValueRange)) {
-            AudioValueRange r = {kSampleRate, kSampleRate};
-            *(AudioValueRange *)out = r;
-            *outSize = sizeof(AudioValueRange);
-        } else {
-            *outSize = 0;
+    {
+        UInt32 n = inSize / (UInt32)sizeof(AudioValueRange);
+        if (n > kSampleRateCount) n = kSampleRateCount;
+        for (UInt32 i = 0; i < n; i++) {
+            AudioValueRange r = {kSampleRates[i], kSampleRates[i]};
+            ((AudioValueRange *)out)[i] = r;
         }
+        *outSize = n * (UInt32)sizeof(AudioValueRange);
         return kAudioHardwareNoError;
+    }
     case kAudioDevicePropertyPreferredChannelsForStereo:
         if (inSize < 2 * sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
         ((UInt32 *)out)[0] = 1;
@@ -640,7 +681,7 @@ static OSStatus Stream_GetPropertyDataSize(const AudioObjectPropertyAddress *a, 
         return kAudioHardwareNoError;
     case kAudioStreamPropertyAvailableVirtualFormats:
     case kAudioStreamPropertyAvailablePhysicalFormats:
-        *outSize = sizeof(AudioStreamRangedDescription);
+        *outSize = kSampleRateCount * (UInt32)sizeof(AudioStreamRangedDescription);
         return kAudioHardwareNoError;
     default:
         return kAudioHardwareUnknownPropertyError;
@@ -684,18 +725,21 @@ static OSStatus Stream_GetPropertyData(AudioObjectID stream, const AudioObjectPr
         return kAudioHardwareNoError;
     case kAudioStreamPropertyAvailableVirtualFormats:
     case kAudioStreamPropertyAvailablePhysicalFormats:
-        if (inSize >= sizeof(AudioStreamRangedDescription)) {
+    {
+        UInt32 n = inSize / (UInt32)sizeof(AudioStreamRangedDescription);
+        if (n > kSampleRateCount) n = kSampleRateCount;
+        for (UInt32 i = 0; i < n; i++) {
             AudioStreamRangedDescription d;
             memset(&d, 0, sizeof(d));
             d.mFormat = StreamFormat();
-            d.mSampleRateRange.mMinimum = kSampleRate;
-            d.mSampleRateRange.mMaximum = kSampleRate;
-            *(AudioStreamRangedDescription *)out = d;
-            *outSize = sizeof(AudioStreamRangedDescription);
-        } else {
-            *outSize = 0;
+            d.mFormat.mSampleRate = kSampleRates[i];
+            d.mSampleRateRange.mMinimum = kSampleRates[i];
+            d.mSampleRateRange.mMaximum = kSampleRates[i];
+            ((AudioStreamRangedDescription *)out)[i] = d;
         }
+        *outSize = n * (UInt32)sizeof(AudioStreamRangedDescription);
         return kAudioHardwareNoError;
+    }
     default:
         return kAudioHardwareUnknownPropertyError;
     }
@@ -726,7 +770,7 @@ static OSStatus M8_IsPropertySettable(AudioServerPlugInDriverRef inDriver, Audio
     }
     if (IsDevice(inObjectID)) {
         if (!Device_HasProperty(inObjectID, inAddress)) return kAudioHardwareUnknownPropertyError;
-        *outIsSettable = false;
+        *outIsSettable = inAddress->mSelector == kAudioDevicePropertyNominalSampleRate;
         return kAudioHardwareNoError;
     }
     if (IsStream(inObjectID)) {
@@ -789,8 +833,7 @@ static OSStatus M8_SetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
         if (!Device_HasProperty(inObjectID, inAddress)) return kAudioHardwareUnknownPropertyError;
         if (inAddress->mSelector == kAudioDevicePropertyNominalSampleRate) {
             if (inDataSize != sizeof(Float64)) return kAudioHardwareBadPropertySizeError;
-            return (*(const Float64 *)inData == kSampleRate) ? kAudioHardwareNoError
-                                                             : kAudioDeviceUnsupportedFormatError;
+            return RequestRate(*(const Float64 *)inData);
         }
         return kAudioHardwareUnsupportedOperationError;
     }
@@ -816,8 +859,11 @@ static OSStatus M8_SetPropertyData(AudioServerPlugInDriverRef inDriver, AudioObj
         case kAudioStreamPropertyVirtualFormat:
         case kAudioStreamPropertyPhysicalFormat:
             if (inDataSize != sizeof(AudioStreamBasicDescription)) return kAudioHardwareBadPropertySizeError;
-            return FormatIsSupported((const AudioStreamBasicDescription *)inData) ? kAudioHardwareNoError
-                                                                                  : kAudioDeviceUnsupportedFormatError;
+        {
+            const AudioStreamBasicDescription *f = (const AudioStreamBasicDescription *)inData;
+            if (!FormatIsSupported(f)) return kAudioDeviceUnsupportedFormatError;
+            return RequestRate(f->mSampleRate);
+        }
         default:
             return kAudioHardwareUnsupportedOperationError;
         }
@@ -894,7 +940,7 @@ static OSStatus M8_GetZeroTimeStamp(AudioServerPlugInDriverRef inDriver, AudioOb
     if (!IsDevice(inDeviceObjectID)) return kAudioHardwareBadObjectError;
     UInt64 anchor = atomic_load_explicit(&gAnchorHostTime, memory_order_acquire);
     UInt64 now = mach_absolute_time();
-    Float64 ticksPerPeriod = gHostTicksPerFrame * (Float64)kZeroTimeStampPeriod;
+    Float64 ticksPerPeriod = atomic_load(&gHostTicksPerFrame) * (Float64)kZeroTimeStampPeriod;
     UInt64 periods = 0;
     if (now > anchor && ticksPerPeriod > 0.0) periods = (UInt64)((Float64)(now - anchor) / ticksPerPeriod);
     *outSampleTime = (Float64)periods * (Float64)kZeroTimeStampPeriod;
