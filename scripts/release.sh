@@ -6,6 +6,7 @@
 #
 #   scripts/release.sh 0.2.0            full signed + notarized release
 #   scripts/release.sh 0.2.0 --adhoc    local unsigned test package (no upload)
+#   scripts/release.sh 0.2.0 --publish  publish the package built by a previous run
 #
 # One-time setup (owner):
 #   - "Developer ID Application" and "Developer ID Installer" certificates in the login keychain
@@ -29,7 +30,23 @@ export COPYFILE_DISABLE=1
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Commit the appcast entry, tag, push and create the GitHub release (public).
+publish() {
+  [[ -f "$PKG" ]] || die "no package at $PKG; run without --publish first"
+  xcrun stapler validate "$PKG" >/dev/null || die "package is not notarized and stapled"
+  grep -q "<sparkle:shortVersionString>$VERSION<" "$ROOT/docs/appcast.xml" || die "appcast has no $VERSION entry"
+  step "Commit appcast and publish GitHub release"
+  git -C "$ROOT" add docs/appcast.xml
+  git -C "$ROOT" commit -m "release: $VERSION"
+  git -C "$ROOT" tag "v$VERSION"
+  git -C "$ROOT" push origin HEAD "v$VERSION"
+  gh release create "v$VERSION" "$PKG" --repo sachinbhatnagar/motiv8 \
+    --title "Motiv8 $VERSION" --notes-file "$ROOT/docs/release-notes/$VERSION.md"
+  step "Released $VERSION"
+}
+
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must look like 1.2.3"
+if [[ "$MODE" == "--publish" ]]; then publish; exit 0; fi
 if [[ "$MODE" != "--adhoc" ]]; then
   security find-identity -v -p codesigning | grep -q "Developer ID Application" \
     || die "no Developer ID Application certificate in the keychain"
@@ -176,12 +193,13 @@ assert marker in s, "appcast marker missing"
 open(path, "w").write(s.replace(marker, marker + "\n" + item, 1))
 PY
 
-step "Commit appcast and publish GitHub release"
-git -C "$ROOT" add docs/appcast.xml
-git -C "$ROOT" commit -m "release: $VERSION"
-git -C "$ROOT" tag "v$VERSION"
-git -C "$ROOT" push origin HEAD "v$VERSION"
-gh release create "v$VERSION" "$PKG" --repo sachinbhatnagar/motiv8 \
-  --title "Motiv8 $VERSION" --notes-file "$ROOT/docs/release-notes/$VERSION.md"
-
-step "Released $VERSION"
+# Everything above is local and repeatable. Publishing is public and permanent,
+# so it only happens with --publish (or a typed "yes" when run by hand).
+ANSWER=""
+[[ -t 0 ]] && read -r -p "Publish v$VERSION to GitHub now? Type yes: " ANSWER
+if [[ "$ANSWER" == "yes" ]]; then
+  publish
+else
+  step "Stopped before publishing. Package: $PKG"
+  echo "docs/appcast.xml has the new entry (uncommitted). To publish: scripts/release.sh $VERSION --publish"
+fi
