@@ -21,7 +21,6 @@ struct AboutPage: View {
                 // Lockup: the tile sits on the wordmark's baseline and rises to its cap height.
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     M8Mark(size: Self.capHeight)
-                        .overlay(RoundedRectangle(cornerRadius: Self.capHeight * 0.23).strokeBorder(Palette.seam))
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
                         .accessibilityHidden(true)
                     Text("MOTIV8").font(Typeface.head(Self.titleSize)).tracking(-0.5).lineLimit(1).fixedSize()
