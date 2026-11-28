@@ -13,6 +13,15 @@ enum Page: String, CaseIterable, Identifiable {
         case .about: "info.circle"
         }
     }
+    var tip: String {
+        switch self {
+        case .scenes: "Saved setups for podcasts, calls, streaming and more. Apply one with a click."
+        case .automations: "Switch scenes on their own when you open certain apps."
+        case .hotkeys: "Keyboard shortcuts to mute or switch scenes from any app."
+        case .device: "Mic lights, touch panel, noise cancellation and app settings."
+        case .about: "About Motiv8"
+        }
+    }
 }
 
 struct MainWindowView: View {
@@ -116,6 +125,7 @@ private struct Toolbar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(p.tip)
                 .accessibilityAddTraits(page == p ? .isSelected : [])
             }
             // The mark doubles as the About button, set apart at the far right.
@@ -206,7 +216,7 @@ private struct Strip: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Input").font(Typeface.ui(11)).foregroundStyle(secondary)
+                    Text("Input").font(Typeface.ui(11)).foregroundStyle(secondary).help(Tip.input)
                     Spacer()
                     Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold))
                 }
@@ -215,6 +225,7 @@ private struct Strip: View {
             }
             BandButton(title: device.isMuted ? "Unmute" : "Mute",
                        systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
+                .help(Tip.mute)
         }
         .foregroundStyle(Palette.bandInk)
         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
@@ -252,7 +263,7 @@ private struct ScenesPage: View {
                     Button { newFromMic() } label: {
                         Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink2)
                     }
-                    .buttonStyle(.plain).help("New scene from the mic's current settings")
+                    .buttonStyle(.plain).help(Tip.newScene)
                     .accessibilityLabel("New scene from the mic's current settings")
                 }
                 .padding(.horizontal, 10).padding(.bottom, 10)
@@ -319,6 +330,7 @@ private struct ScenesPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help("Edit \(scene.name). Right-click to apply or delete it.")
         .contextMenu {
             Button("Apply to mic") { model.applyScene(scene) }
             Button("Edit") { selected = scene.id }
@@ -349,6 +361,7 @@ private struct ScenesPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(Tip.manualRow)
     }
 }
 
@@ -388,18 +401,18 @@ private struct LiveEditor: View {
     private var voice: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Voice").font(Typeface.ui(14, .semibold))
-            PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")], selection: device.mode.map { $0 != .manual }) { auto in
+            PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")], selection: device.mode.map { $0 != .manual }, tip: Tip.mode) { auto in
                 model.apply(.mode(mode: auto ? .autoLevel(position: device.position ?? .near, tone: device.tone ?? .natural) : .manual))
             }
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 7) {
-                    FieldLabel(text: "Position")
+                    FieldLabel(text: "Position", tip: Tip.position)
                     PosterSegmented(options: [(FfiPosition.near, "Near"), (.far, "Far")], selection: device.position, isEnabled: !device.isManual) { p in
                         model.apply(.mode(mode: .autoLevel(position: p, tone: device.tone ?? .natural)))
                     }
                 }.frame(width: 130)
                 VStack(alignment: .leading, spacing: 7) {
-                    FieldLabel(text: "Tone")
+                    FieldLabel(text: "Tone", tip: Tip.tone)
                     PosterSegmented(options: [(FfiTone.dark, "Dark"), (.natural, "Natural"), (.bright, "Bright")], selection: device.tone, isEnabled: !device.isManual) { t in
                         model.apply(.mode(mode: .autoLevel(position: device.position ?? .near, tone: t)))
                     }
@@ -419,24 +432,24 @@ private struct LiveEditor: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(spacing: 7) {
                     HStack {
-                        Text("Gain").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                        Text("Gain").font(Typeface.ui(12)).foregroundStyle(Palette.ink2).help(Tip.gain)
                         Spacer()
                         Text((device.gainDb.map(\.dbText) ?? "-") + " dB").font(Typeface.ui(12, .semibold))
                     }
-                    PosterSlider(value: Int(device.gainSteps ?? 0), range: 0...24, ticks: [0, 6, 12, 18, 24]) { v in
+                    PosterSlider(value: Int(device.gainSteps ?? 0), range: 0...24, ticks: [0, 6, 12, 18, 24], tip: Tip.gain) { v in
                         model.apply(.gainSteps(steps: UInt8(v)))
                     }
                     HStack { FieldLabel(text: "0 dB"); Spacer(); FieldLabel(text: "36 dB") }
                 }
-                labeled("EQ") {
+                labeled("EQ", tip: Tip.eq) {
                     PosterSegmented(options: [(FfiEq.flat, "Flat"), (.highPass, "High pass"), (.presenceBoost, "Presence"), (.highPassAndPresenceBoost, "Both")],
                                     selection: device.eq) { model.apply(.eq(eq: $0)) }
                 }
-                labeled("Compressor") {
+                labeled("Compressor", tip: Tip.compressor) {
                     PosterSegmented(options: [(FfiCompressor.off, "Off"), (.light, "Light"), (.medium, "Medium"), (.heavy, "Heavy")],
                                     selection: device.compressor) { model.apply(.compressor(compressor: $0)) }
                 }
-                PosterCheck(title: "Limiter", hint: "catches sudden peaks", isOn: device.limiter ?? false) {
+                PosterCheck(title: "Limiter", hint: "catches sudden peaks", isOn: device.limiter ?? false, tip: Tip.limiter) {
                     model.apply(.limiter(on: $0))
                 }
             }
@@ -449,21 +462,21 @@ private struct LiveEditor: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Monitoring").font(Typeface.ui(14, .semibold))
             VStack(spacing: 7) {
-                HStack { Text("Monitor mix").font(Typeface.ui(12)).foregroundStyle(Palette.ink2); Spacer(); Text(mixLabel(device.monitorMix)).font(Typeface.ui(12, .semibold)) }
-                PosterSlider(value: Int(device.monitorMix ?? 13), range: 0...26, ticks: [0, 13, 26]) { model.apply(.monitorMix(position: UInt8($0))) }
+                HStack { Text("Monitor mix").font(Typeface.ui(12)).foregroundStyle(Palette.ink2).help(Tip.monitorMix); Spacer(); Text(mixLabel(device.monitorMix)).font(Typeface.ui(12, .semibold)) }
+                PosterSlider(value: Int(device.monitorMix ?? 13), range: 0...26, ticks: [0, 13, 26], tip: Tip.monitorMix) { model.apply(.monitorMix(position: UInt8($0))) }
                 HStack { FieldLabel(text: "Mic"); Spacer(); FieldLabel(text: "Playback") }
             }
             VStack(spacing: 7) {
-                HStack { Text("Headphone volume").font(Typeface.ui(12)).foregroundStyle(Palette.ink2); Spacer(); Text("\(device.headphoneVolumeDb ?? 0) dB").font(Typeface.ui(12, .semibold)) }
-                PosterSlider(value: Int(device.headphoneVolumeDb ?? 0), range: -20...0, ticks: [-20, 0]) { model.apply(.headphoneVolume(db: Int16($0))) }
+                HStack { Text("Headphone volume").font(Typeface.ui(12)).foregroundStyle(Palette.ink2).help(Tip.headphones); Spacer(); Text("\(device.headphoneVolumeDb ?? 0) dB").font(Typeface.ui(12, .semibold)) }
+                PosterSlider(value: Int(device.headphoneVolumeDb ?? 0), range: -20...0, ticks: [-20, 0], tip: Tip.headphones) { model.apply(.headphoneVolume(db: Int16($0))) }
                 HStack { FieldLabel(text: "-20 dB"); Spacer(); FieldLabel(text: "0 dB") }
             }
         }
     }
 
-    private func labeled<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+    private func labeled<C: View>(_ title: String, tip: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+            Text(title).font(Typeface.ui(12)).foregroundStyle(Palette.ink2).tip(tip)
             content()
         }
     }
@@ -552,18 +565,18 @@ private struct SceneEditor: View {
     private var voice: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Voice").font(Typeface.ui(14, .semibold))
-            PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")], selection: !draft.isManual) { auto in
+            PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")], selection: !draft.isManual, tip: Tip.mode) { auto in
                 draft.mode = auto ? .autoLevel(position: draft.position ?? .near, tone: draft.tone ?? .natural) : .manual
             }
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 7) {
-                    FieldLabel(text: "Position")
+                    FieldLabel(text: "Position", tip: Tip.position)
                     PosterSegmented(options: [(FfiPosition.near, "Near"), (.far, "Far")], selection: draft.position, isEnabled: !draft.isManual) {
                         draft.mode = .autoLevel(position: $0, tone: draft.tone ?? .natural)
                     }
                 }.frame(width: 130)
                 VStack(alignment: .leading, spacing: 7) {
-                    FieldLabel(text: "Tone")
+                    FieldLabel(text: "Tone", tip: Tip.tone)
                     PosterSegmented(options: [(FfiTone.dark, "Dark"), (.natural, "Natural"), (.bright, "Bright")], selection: draft.tone, isEnabled: !draft.isManual) {
                         draft.mode = .autoLevel(position: draft.position ?? .near, tone: $0)
                     }
@@ -572,25 +585,25 @@ private struct SceneEditor: View {
             NoiseField(selection: draft.noise) { draft.noise = $0 }
             VStack(alignment: .leading, spacing: 14) {
                 PosterCheck(title: "Set gain", hint: draft.gainSteps == nil ? "keeps whatever the mic is at" : nil,
-                            isOn: draft.gainSteps != nil) { on in
+                            isOn: draft.gainSteps != nil, tip: Tip.setGain) { on in
                     draft.gainSteps = on ? (device.gainSteps ?? 18) : nil
                 }
                 if let steps = draft.gainSteps {
                     VStack(spacing: 7) {
                         HStack { Spacer(); Text((Double(steps) * 1.5).dbText + " dB").font(Typeface.ui(12, .semibold)) }
-                        PosterSlider(value: Int(steps), range: 0...24, ticks: [0, 6, 12, 18, 24]) { draft.gainSteps = UInt8($0) }
+                        PosterSlider(value: Int(steps), range: 0...24, ticks: [0, 6, 12, 18, 24], tip: Tip.gain) { draft.gainSteps = UInt8($0) }
                         HStack { FieldLabel(text: "0 dB"); Spacer(); FieldLabel(text: "36 dB") }
                     }
                 }
-                labeled("EQ") {
+                labeled("EQ", tip: Tip.eq) {
                     PosterSegmented(options: [(FfiEq.flat, "Flat"), (.highPass, "High pass"), (.presenceBoost, "Presence"), (.highPassAndPresenceBoost, "Both")],
                                     selection: draft.eq) { draft.eq = $0 }
                 }
-                labeled("Compressor") {
+                labeled("Compressor", tip: Tip.compressor) {
                     PosterSegmented(options: [(FfiCompressor.off, "Off"), (.light, "Light"), (.medium, "Medium"), (.heavy, "Heavy")],
                                     selection: draft.compressor) { draft.compressor = $0 }
                 }
-                PosterCheck(title: "Limiter", hint: "catches sudden peaks", isOn: draft.limiter ?? false) { draft.limiter = $0 }
+                PosterCheck(title: "Limiter", hint: "catches sudden peaks", isOn: draft.limiter ?? false, tip: Tip.limiter) { draft.limiter = $0 }
             }
             .opacity(draft.isManual ? 1 : 0.4)
             .disabled(!draft.isManual)
@@ -605,17 +618,17 @@ private struct SceneEditor: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Monitoring").font(Typeface.ui(14, .semibold))
             VStack(spacing: 7) {
-                HStack { Text("Monitor mix").font(Typeface.ui(12)).foregroundStyle(Palette.ink2); Spacer(); Text(mixLabel(draft.monitorMix)).font(Typeface.ui(12, .semibold)) }
-                PosterSlider(value: Int(draft.monitorMix), range: 0...26, ticks: [0, 13, 26]) { draft.monitorMix = UInt8($0) }
+                HStack { Text("Monitor mix").font(Typeface.ui(12)).foregroundStyle(Palette.ink2).help(Tip.monitorMix); Spacer(); Text(mixLabel(draft.monitorMix)).font(Typeface.ui(12, .semibold)) }
+                PosterSlider(value: Int(draft.monitorMix), range: 0...26, ticks: [0, 13, 26], tip: Tip.monitorMix) { draft.monitorMix = UInt8($0) }
                 HStack { FieldLabel(text: "Mic"); Spacer(); FieldLabel(text: "Playback") }
             }
-            PosterCheck(title: "Set headphone volume", isOn: draft.headphoneVolumeDb != nil) { on in
+            PosterCheck(title: "Set headphone volume", isOn: draft.headphoneVolumeDb != nil, tip: Tip.setHeadphones) { on in
                 draft.headphoneVolumeDb = on ? (device.headphoneVolumeDb ?? -5) : nil
             }
             if let vol = draft.headphoneVolumeDb {
                 VStack(spacing: 7) {
                     HStack { Spacer(); Text("\(vol) dB").font(Typeface.ui(12, .semibold)) }
-                    PosterSlider(value: Int(vol), range: -20...0, ticks: [-20, 0]) { draft.headphoneVolumeDb = Int16($0) }
+                    PosterSlider(value: Int(vol), range: -20...0, ticks: [-20, 0], tip: Tip.headphones) { draft.headphoneVolumeDb = Int16($0) }
                     HStack { FieldLabel(text: "-20 dB"); Spacer(); FieldLabel(text: "0 dB") }
                 }
             }
@@ -660,9 +673,9 @@ private struct SceneEditor: View {
         draft.headphoneVolumeDb = captured.headphoneVolumeDb
     }
 
-    private func labeled<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+    private func labeled<C: View>(_ title: String, tip: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+            Text(title).font(Typeface.ui(12)).foregroundStyle(Palette.ink2).tip(tip)
             content()
         }
     }
@@ -689,25 +702,26 @@ private struct DevicePage: View {
                             .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
                     }
                     .buttonStyle(.plain)
+                    .help(Tip.identify)
                 }
                 HStack(alignment: .top, spacing: 48) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Touch panel and lights").font(Typeface.ui(14, .semibold))
-                        PosterCheck(title: "Lock the touch panel", hint: "stops accidental taps", isOn: device.panelLock ?? false) { model.apply(.panelLock(on: $0)) }
-                        PosterCheck(title: "Live level on the lights", hint: "LEDs follow your voice", isOn: device.ledMeter ?? false) { model.apply(.ledMeter(on: $0)) }
-                        PosterCheck(title: "Dim the lights", hint: "for dark rooms and on camera", isOn: device.ledDim ?? false) { model.apply(.ledDim(on: $0)) }
+                        PosterCheck(title: "Lock the touch panel", hint: "stops accidental taps", isOn: device.panelLock ?? false, tip: Tip.panelLock) { model.apply(.panelLock(on: $0)) }
+                        PosterCheck(title: "Live level on the lights", hint: "LEDs follow your voice", isOn: device.ledMeter ?? false, tip: Tip.ledMeter) { model.apply(.ledMeter(on: $0)) }
+                        PosterCheck(title: "Dim the lights", hint: "for dark rooms and on camera", isOn: device.ledDim ?? false, tip: Tip.ledDim) { model.apply(.ledDim(on: $0)) }
                         Rectangle().fill(Palette.seam).frame(height: 1)
                         Motiv8MicSection()
                         Rectangle().fill(Palette.seam).frame(height: 1)
                         Text("Motiv8").font(Typeface.ui(14, .semibold))
-                        PosterCheck(title: "Open at login", isOn: openAtLogin) { on in
+                        PosterCheck(title: "Open at login", isOn: openAtLogin, tip: Tip.openAtLogin) { on in
                             do {
                                 if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                             } catch { model.notice = "Couldn't change the login item: \(error.localizedDescription)" }
                             openAtLogin = SMAppService.mainApp.status == .enabled
                         }
                         HStack(spacing: 12) {
-                            PosterCheck(title: "Check for updates automatically", isOn: Updater.shared.automaticallyChecks) {
+                            PosterCheck(title: "Check for updates automatically", isOn: Updater.shared.automaticallyChecks, tip: Tip.updates) {
                                 Updater.shared.automaticallyChecks = $0
                             }
                             Spacer()
@@ -715,11 +729,11 @@ private struct DevicePage: View {
                                 .buttonStyle(.plain).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
                         }
                         PosterCheck(title: "Allow links to control the mic", hint: "for Stream Deck and scripts",
-                                    isOn: HotkeySettings.shared.allowURLControl) { HotkeySettings.shared.allowURLControl = $0 }
+                                    isOn: HotkeySettings.shared.allowURLControl, tip: Tip.links) { HotkeySettings.shared.allowURLControl = $0 }
                         Text("motiv8://mute always works. Unmuting and other changes from links need this on.")
                             .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
                         FieldLabel(text: "Appearance")
-                        PosterSegmented(options: [("system", "System"), ("light", "Light"), ("dark", "Dark")], selection: appearance) { appearance = $0 }
+                        PosterSegmented(options: [("system", "System"), ("light", "Light"), ("dark", "Dark")], selection: appearance, tip: Tip.appearance) { appearance = $0 }
                     }
                     .frame(width: 440)
                     VStack(alignment: .leading, spacing: 0) {

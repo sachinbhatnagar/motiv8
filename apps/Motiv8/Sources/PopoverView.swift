@@ -41,14 +41,14 @@ private struct ConnectedPopover: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
             PosterSegmented(options: [(true, "Auto Level"), (false, "Manual")],
-                            selection: device.mode.map { $0 != .manual }) { auto in
+                            selection: device.mode.map { $0 != .manual }, tip: Tip.mode) { auto in
                 model.apply(.mode(mode: auto
                     ? .autoLevel(position: device.position ?? .near, tone: device.tone ?? .natural)
                     : .manual))
             }
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
-                    FieldLabel(text: "Position")
+                    FieldLabel(text: "Position", tip: Tip.position)
                     PosterSegmented(options: [(FfiPosition.near, "Near"), (.far, "Far")],
                                     selection: device.position, isEnabled: !device.isManual) { p in
                         model.apply(.mode(mode: .autoLevel(position: p, tone: device.tone ?? .natural)))
@@ -56,7 +56,7 @@ private struct ConnectedPopover: View {
                 }
                 .frame(width: 112)
                 VStack(alignment: .leading, spacing: 6) {
-                    FieldLabel(text: "Tone")
+                    FieldLabel(text: "Tone", tip: Tip.tone)
                     PosterSegmented(options: [(FfiTone.dark, "Dark"), (.natural, "Natural"), (.bright, "Bright")],
                                     selection: device.tone, isEnabled: !device.isManual) { t in
                         model.apply(.mode(mode: .autoLevel(position: device.position ?? .near, tone: t)))
@@ -70,11 +70,11 @@ private struct ConnectedPopover: View {
     private var mix: some View {
         VStack(spacing: 8) {
             HStack {
-                FieldLabel(text: "Monitor mix")
+                FieldLabel(text: "Monitor mix", tip: Tip.monitorMix)
                 Spacer()
                 Text(mixLabel(device.monitorMix)).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.ink2)
             }
-            PosterSlider(value: Int(device.monitorMix ?? 13), range: 0...26, ticks: [0, 13, 26]) { v in
+            PosterSlider(value: Int(device.monitorMix ?? 13), range: 0...26, ticks: [0, 13, 26], tip: Tip.monitorMix) { v in
                 model.apply(.monitorMix(position: UInt8(v)))
             }
             HStack { FieldLabel(text: "Mic"); Spacer(); FieldLabel(text: "Playback") }
@@ -120,6 +120,7 @@ struct ManualRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(Tip.manualRow)
         .accessibilityLabel(on ? "Manual, automations paused" : "Manual: pause automations")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -151,6 +152,7 @@ struct SceneRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help("Apply the \(scene.name) scene to the mic.")
         .accessibilityLabel("Scene \(scene.name)")
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
@@ -195,6 +197,7 @@ private struct Headliner: View {
                 Spacer()
                 BandButton(title: device.isMuted ? "Unmute" : "Mute",
                            systemImage: device.isMuted ? "mic" : "mic.slash") { model.toggleMute() }
+                    .help(Tip.mute)
                     .padding(.top, 12)   // line up with the cap height of the headliner
             }
             HStack(spacing: 14) {
@@ -236,7 +239,7 @@ private struct Readouts: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    FieldLabel(text: "Input")
+                    FieldLabel(text: "Input", tip: Tip.input)
                     Spacer()
                     Text(device.isMuted ? "Muted" : model.meter.peakText).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.ink2)
                 }

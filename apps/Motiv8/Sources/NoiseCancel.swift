@@ -501,7 +501,7 @@ struct NoiseField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                FieldLabel(text: "Noise cancellation")
+                FieldLabel(text: "Noise cancellation", tip: Tip.noise)
                 Spacer()
                 if let badge = noise.badge {
                     Text(badge).font(Typeface.ui(11, .semibold))
@@ -519,11 +519,11 @@ struct NoiseField: View {
             if case .custom(let db) = selection {
                 VStack(spacing: 7) {
                     HStack {
-                        Text("Reduction").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                        Text("Reduction").font(Typeface.ui(12)).foregroundStyle(Palette.ink2).help(Tip.reduction)
                         Spacer()
                         Text("\(db) dB").font(Typeface.ui(12, .semibold))
                     }
-                    PosterSlider(value: Int(db), range: FfiNoise.customRange, ticks: [0, 12, 24, 36]) {
+                    PosterSlider(value: Int(db), range: FfiNoise.customRange, ticks: [0, 12, 24, 36], tip: Tip.reduction) {
                         onPick(.custom(db: UInt8($0)))
                     }
                     HStack { FieldLabel(text: "Gentle"); Spacer(); FieldLabel(text: "Maximum") }

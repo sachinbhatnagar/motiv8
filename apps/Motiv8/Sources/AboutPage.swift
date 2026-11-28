@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct AboutPage: View {
+    private static let titleSize: CGFloat = 80
+    /// Big Shoulders' cap height, measured from a render: about 0.79 of its point size.
+    private static let capHeight: CGFloat = (titleSize * 0.79).rounded()
+
     private var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -10,12 +14,17 @@ struct AboutPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            HStack(alignment: .center, spacing: 20) {
-                M8Mark(size: 88)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("MOTIV8").font(Typeface.head(64)).tracking(-0.5).lineLimit(1).fixedSize()
-                    Text("A native control app for the Shure MV7.").font(Typeface.ui(14)).foregroundStyle(Palette.ink2)
+            VStack(alignment: .leading, spacing: 10) {
+                // Lockup: the tile sits on the wordmark's baseline and rises to its cap height.
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    M8Mark(size: Self.capHeight)
+                        .overlay(RoundedRectangle(cornerRadius: Self.capHeight * 0.23).strokeBorder(Palette.seam))
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                        .accessibilityHidden(true)
+                    Text("MOTIV8").font(Typeface.head(Self.titleSize)).tracking(-0.5).lineLimit(1).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("A native control app for the Shure MV7.").font(Typeface.ui(15)).foregroundStyle(Palette.ink2)
                     Text(version).font(Typeface.ui(12)).foregroundStyle(Palette.ink3).textSelection(.enabled)
                 }
             }
@@ -33,7 +42,7 @@ struct AboutPage: View {
                 .padding(.top, 6)
             }
             .padding(.vertical, 16).padding(.horizontal, 18)
-            .frame(maxWidth: 520, alignment: .leading)
+            .frame(maxWidth: 560, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
 
             VStack(alignment: .leading, spacing: 8) {

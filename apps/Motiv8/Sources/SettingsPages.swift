@@ -134,7 +134,7 @@ struct AutomationsPage: View {
                 .background(RoundedRectangle(cornerRadius: Radius.control).fill(Palette.live))
                 .foregroundStyle(Palette.liveInk)
             }
-            PosterCheck(title: "Switch scenes automatically", isOn: automations.isEnabled) { automations.isEnabled = $0 }
+            PosterCheck(title: "Switch scenes automatically", isOn: automations.isEnabled, tip: Tip.automations) { automations.isEnabled = $0 }
             if automations.isManual {
                 HStack(spacing: 8) {
                     Text("Paused while Manual is selected. Applying any scene resumes them.")

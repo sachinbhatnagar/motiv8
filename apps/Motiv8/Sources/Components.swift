@@ -3,7 +3,8 @@ import SwiftUI
 /// Field label in the UI face, sentence case (no tracked caps).
 struct FieldLabel: View {
     let text: String
-    var body: some View { Text(text).font(Typeface.ui(11)).foregroundStyle(Palette.ink3) }
+    var tip: String?
+    var body: some View { Text(text).font(Typeface.ui(11)).foregroundStyle(Palette.ink3).tip(tip) }
 }
 
 /// The approved segmented control: sunken well, raised knob on the active segment.
@@ -11,7 +12,11 @@ struct PosterSegmented<Value: Hashable>: View {
     let options: [(Value, String)]
     let selection: Value?
     var isEnabled = true
+    /// Hover tip per option; values that are `Explained` describe themselves.
+    var tip: ((Value) -> String?)?
     let onSelect: (Value) -> Void
+
+    private func tipFor(_ value: Value) -> String? { tip?(value) ?? (value as? Explained)?.tip }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -33,7 +38,9 @@ struct PosterSegmented<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .tip(tipFor(value))
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(tipFor(value) ?? "")
             }
         }
         .padding(2)
@@ -74,6 +81,7 @@ struct PosterSlider: View {
     let range: ClosedRange<Int>
     var ticks: [Int] = []
     var isEnabled = true
+    var tip: String?
     /// Called with each new step while dragging and once more on release.
     let onChange: (Int) -> Void
 
@@ -138,6 +146,7 @@ struct PosterSlider: View {
         .onKeyPress(.upArrow) { step(1) }
         .opacity(isEnabled ? 1 : 0.4)
         .disabled(!isEnabled)
+        .tip(tip)
         .accessibilityElement()
         .accessibilityValue("\(value)")
         .accessibilityAdjustableAction { dir in
@@ -153,6 +162,7 @@ struct PosterCheck: View {
     var hint: String?
     let isOn: Bool
     var isEnabled = true
+    var tip: String?
     let onToggle: (Bool) -> Void
 
     var body: some View {
@@ -173,6 +183,7 @@ struct PosterCheck: View {
         .buttonStyle(.plain)
         .opacity(isEnabled ? 1 : 0.4)
         .disabled(!isEnabled)
+        .tip(tip)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
