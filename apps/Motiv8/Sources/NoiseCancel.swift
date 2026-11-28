@@ -72,6 +72,7 @@ final class NoiseCancel {
     @ObservationIgnored private let pipeline = NoisePipeline()
     @ObservationIgnored private var micDevice: AudioDeviceID?
     @ObservationIgnored private var inUseListener: AudioObjectPropertyListenerBlock?
+    @ObservationIgnored private var devicesListener: AudioObjectPropertyListenerBlock?
 
     private init() {
         level = FfiNoise(key: UserDefaults.standard.string(forKey: "noiseLevel")) ?? .off
@@ -80,30 +81,54 @@ final class NoiseCancel {
             MainActor.assumeIsolated {
                 log.notice("noise: audio configuration changed, restarting")
                 NoiseCancel.shared.stop()
-                NoiseCancel.shared.refresh()
+                // Let Core Audio finish reconfiguring both devices before re-checking.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    NoiseCancel.shared.refresh()
+                }
             }
+        }
+        // Safety net: Core Audio doesn't always announce "in use" changes after a
+        // reconfiguration, so compare once a second and fix any mismatch.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { NoiseCancel.shared.reconcile() }
         }
     }
 
     /// Re-checks the driver and (re)starts the pipeline when an app is using Motiv8 Mic.
     func refresh() {
+        watchDeviceList()
         let mic = Motiv8MicDriver.device(uid: Motiv8MicDriver.micUID)
         guard let mic, Motiv8MicDriver.device(uid: Motiv8MicDriver.bridgeUID) != nil else {
             stop(); status = .notInstalled; return
         }
         if mic != micDevice { watch(mic) }
-        if Self.isRunningSomewhere(mic) { Task { await start() } } else { stop(); status = .idle }
+        let inUse = Self.isRunningSomewhere(mic)
+        log.notice("noise: refresh, Motiv8 Mic in use: \(inUse)")
+        if inUse { Task { await start() } } else { stop(); status = .idle }
     }
 
+    /// Cheap check: restart or stop only when the pipeline disagrees with reality.
+    private func reconcile() {
+        guard let mic = micDevice, status != .notInstalled else { return }
+        let inUse = Self.isRunningSomewhere(mic)
+        if inUse != pipeline.isRunning, !starting { refresh() }
+    }
+
+    @ObservationIgnored private var starting = false
+
     private func start() async {
+        starting = true
+        defer { starting = false }
         guard !pipeline.isRunning else { status = .running; return }
+        log.notice("noise: start, mic permission \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
         case .notDetermined:
             guard await AVCaptureDevice.requestAccess(for: .audio) else { status = .noPermission; return }
         default: status = .noPermission; return
         }
-        guard let input = LevelMeter.mv7InputDevice() else { status = .noDevice; return }
+        guard let input = LevelMeter.mv7InputDevice() else { log.notice("noise: MV7 input not found"); status = .noDevice; return }
         guard let bridge = Motiv8MicDriver.device(uid: Motiv8MicDriver.bridgeUID) else { status = .notInstalled; return }
         do {
             try pipeline.start(input: input, bridge: bridge)
@@ -117,6 +142,24 @@ final class NoiseCancel {
 
     private func stop() {
         if pipeline.isRunning { pipeline.stop(); log.notice("noise: stopped") }
+    }
+
+    /// Devices come and go when the MV7 is plugged in and when Core Audio restarts
+    /// (installing the driver restarts it, which also drops our listeners).
+    private func watchDeviceList() {
+        guard devicesListener == nil else { return }
+        let block: AudioObjectPropertyListenerBlock = { _, _ in
+            MainActor.assumeIsolated {
+                let nc = NoiseCancel.shared
+                nc.micDevice = nil   // force the in-use listener to be re-attached
+                nc.refresh()
+            }
+        }
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
+                                           mScope: kAudioObjectPropertyScopeGlobal,
+                                           mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, .main, block)
+        devicesListener = block
     }
 
     /// Follows whether any app (Zoom, OBS...) has Motiv8 Mic open, so the
@@ -231,6 +274,9 @@ final class NoisePipeline: @unchecked Sendable {
     private var render: AVAudioEngine?
     private var worker: Thread?
     private var observers: [NSObjectProtocol] = []
+    private var startedRates: (Double, Double) = (0, 0)
+    private var inputDevice = AudioDeviceID(kAudioObjectUnknown)
+    private var bridgeDevice = AudioDeviceID(kAudioObjectUnknown)
     /// Called on the main queue when an engine's device format changes (e.g. an
     /// app switches Motiv8 Mic to 44.1 kHz); the owner restarts the pipeline.
     var onConfigurationChange: (() -> Void)?
@@ -249,8 +295,14 @@ final class NoisePipeline: @unchecked Sendable {
         // Capture: MV7 into a sink node, channel 0 only (the MV7 is a mono mic).
         let cap = AVAudioEngine()
         try Self.select(device: input, on: cap.inputNode)
-        let inFormat = cap.inputNode.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0 else { throw PipelineError("the MV7 input isn't ready") }
+        // Ask Core Audio for the MV7's real rate: right after switching devices the
+        // input node can still describe the previous default input.
+        let inRate = Self.nominalRate(of: input)
+        let hwChannels = max(1, cap.inputNode.inputFormat(forBus: 0).channelCount)
+        guard inRate > 0, let inFormat = AVAudioFormat(standardFormatWithSampleRate: inRate, channels: hwChannels)
+        else { throw PipelineError("the MV7 input isn't ready") }
+        startedRates = (inRate, Self.nominalRate(of: bridge))
+        inputDevice = input; bridgeDevice = bridge
         let raw = self.raw, wake = self.wake
         let sink = AVAudioSinkNode { _, frames, abl in
             let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: abl))
@@ -307,9 +359,20 @@ final class NoisePipeline: @unchecked Sendable {
         }
         capture = cap
         render = ren
-        observers = [cap, ren].map { engine in
+        log.notice("noise: started, MV7 in \(inFormat.description, privacy: .public), bridge out \(ren.outputNode.outputFormat(forBus: 0).description, privacy: .public)")
+        observers = [(cap, "capture"), (ren, "render")].map { engine, name in
             NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
-                                                   queue: .main) { [weak self] _ in self?.onConfigurationChange?() }
+                                                   queue: .main) { [weak self, weak engine] _ in
+                guard let self, let engine else { return }
+                let now = (Self.nominalRate(of: self.inputDevice), Self.nominalRate(of: self.bridgeDevice))
+                if now == self.startedRates {
+                    // Same formats (AVAudioEngine also posts this as it settles): just resume.
+                    if !engine.isRunning { try? engine.start() }
+                    return
+                }
+                log.notice("noise: \(name, privacy: .public) format changed to \(now.0) / \(now.1) Hz")
+                self.onConfigurationChange?()
+            }
         }
     }
 
@@ -367,6 +430,15 @@ final class NoisePipeline: @unchecked Sendable {
                 pending.removeFirst(offset)
             }
         }
+    }
+
+    static func nominalRate(of device: AudioDeviceID) -> Double {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                           mScope: kAudioObjectPropertyScopeGlobal,
+                                           mElement: kAudioObjectPropertyElementMain)
+        var rate: Float64 = 0
+        var size = UInt32(MemoryLayout<Float64>.size)
+        return AudioObjectGetPropertyData(device, &a, 0, nil, &size, &rate) == noErr ? rate : 0
     }
 
     private static func select(device: AudioDeviceID, on node: AVAudioIONode) throws {
