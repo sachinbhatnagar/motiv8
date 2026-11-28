@@ -4,6 +4,8 @@ struct AboutPage: View {
     private static let titleSize: CGFloat = 80
     /// Big Shoulders' cap height, measured from a render: about 0.79 of its point size.
     private static let capHeight: CGFloat = (titleSize * 0.79).rounded()
+    /// Width of the credit labels, so every value starts on one line.
+    private static let labelWidth: CGFloat = 96
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -13,8 +15,9 @@ struct AboutPage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 10) {
+        // One column, as wide as its widest line; the rules span exactly that.
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 12) {
                 // Lockup: the tile sits on the wordmark's baseline and rises to its cap height.
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     M8Mark(size: Self.capHeight)
@@ -29,35 +32,52 @@ struct AboutPage: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Developed by Sachin Bhatnagar").font(Typeface.ui(15, .semibold))
-                Text("Studio 8 Collective | India").font(Typeface.ui(13)).foregroundStyle(Palette.ink2)
-                Link(destination: URL(string: "https://stacksauce.dev")!) {
-                    HStack(spacing: 4) {
-                        Text("stacksauce.dev").font(Typeface.ui(13, .semibold))
-                        Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(Palette.link)
+            VStack(alignment: .leading, spacing: 16) {
+                rule
+                credit("Made by") {
+                    Text("Sachin Bhatnagar").font(Typeface.ui(13, .semibold)).foregroundStyle(Palette.ink)
+                    Text("Studio 8 Collective · India").font(Typeface.ui(13)).foregroundStyle(Palette.ink2)
+                    link("stacksauce.dev", "https://stacksauce.dev")
                 }
-                .padding(.top, 6)
+                credit("Source") {
+                    Text("Open source under the MIT licence").font(Typeface.ui(13)).foregroundStyle(Palette.ink2)
+                    link("github.com/sachinbhatnagar/motiv8", "https://github.com/sachinbhatnagar/motiv8")
+                }
+                credit("Typefaces") {
+                    Text("Big Shoulders and Archivo, SIL Open Font Licence").font(Typeface.ui(13)).foregroundStyle(Palette.ink2)
+                }
+                rule
             }
-            .padding(.vertical, 16).padding(.horizontal, 18)
-            .frame(maxWidth: 560, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text("Open source under the MIT licence").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
-                    Text("·").foregroundStyle(Palette.ink3)
-                    Link("Source on GitHub", destination: URL(string: "https://github.com/sachinbhatnagar/motiv8")!)
-                        .font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
-                }
-                Text("Not affiliated with Shure Inc. Shure and MV7 are trademarks of Shure Inc.")
-                    .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
-                Text("Typefaces: Big Shoulders and Archivo, under the SIL Open Font Licence.")
-                    .font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
-            }
+            Text("Not affiliated with Shure Inc. Shure and MV7 are trademarks of Shure Inc.")
+                .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, 40).padding(.vertical, 32)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(Palette.seam).frame(height: 1).frame(maxWidth: .infinity)
+    }
+
+    private func credit<C: View>(_ label: String, @ViewBuilder _ value: () -> C) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(label).font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
+                .frame(width: Self.labelWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) { value() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func link(_ title: String, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            HStack(spacing: 4) {
+                Text(title).font(Typeface.ui(13, .semibold))
+                Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(Palette.link)
+        }
+        .padding(.top, 3)
+        .help("Open \(url)")
     }
 }
