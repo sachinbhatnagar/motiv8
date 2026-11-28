@@ -40,7 +40,10 @@ publish() {
   git -C "$ROOT" commit -m "release: $VERSION"
   git -C "$ROOT" tag "v$VERSION"
   git -C "$ROOT" push origin HEAD "v$VERSION"
-  gh release create "v$VERSION" "$PKG" --repo sachinbhatnagar/motiv8 \
+  # Also attach a copy under a fixed name: the website links to
+  # releases/latest/download/Motiv8.pkg, which then always means the newest version.
+  cp "$PKG" "$OUT/Motiv8.pkg"
+  gh release create "v$VERSION" "$PKG" "$OUT/Motiv8.pkg" --repo sachinbhatnagar/motiv8 \
     --title "Motiv8 $VERSION" --notes-file "$ROOT/docs/release-notes/$VERSION.md"
   step "Released $VERSION"
 }

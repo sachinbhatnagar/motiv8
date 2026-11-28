@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motiv8 for the Shure MV7</title>
+<meta name="description" content="Motiv8 is a free, native Mac app for the Shure MV7. Every control the mic has, plus noise cancellation, scenes, per-app automations and a global mute hotkey.">
+<meta property="og:title" content="Motiv8 for the Shure MV7">
+<meta property="og:description" content="Everything your MV7 can do, plus the things it never could. Free and open source for macOS.">
+<meta property="og:image" content="https://sachinbhatnagar.github.io/motiv8/assets/shots/window-scene-podcast-dark.jpg">
+<meta name="theme-color" content="#17191F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2317191F'/%3E%3Crect x='9' y='15' width='6' height='6' fill='%232FE06B'/%3E%3Ctext x='18' y='48' font-family='Arial Narrow,sans-serif' font-weight='900' font-size='36' fill='%232FE06B'%3EM8%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/BigShoulders.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face { font-family: "Big Shoulders"; src: url("assets/fonts/BigShoulders.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url("assets/fonts/Archivo.ttf") format("truetype"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+
+:root {
+  --ground: #17191F; --surface: #1D2027; --well: #121419; --knob: #343946; --seam: #2D313C; --led-off: #272B35;
+  --ink: #F4F5F8; --ink-2: #A3A9B7; --ink-3: #80879A;
+  --live: #2FE06B; --live-ink: #0C0D11; --muted: #FF4433; --pick: #FFE23A; --link: #5FE893;
+  --band-top: #00A845; --band-foot: #009240; --mute-top: #FF4433; --mute-foot: #D92A1A;
+  --head: "Big Shoulders", "Arial Narrow", sans-serif; --ui: "Archivo", system-ui, sans-serif;
+  --r-tight: 4px; --r: 6px; --page: clamp(16px, 4vw, 40px);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 16px/1.55 var(--ui); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--pick); color: var(--live-ink); }
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--pick); outline-offset: 3px; border-radius: 2px; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3, p { margin: 0; }
+.wrap { width: min(1200px, 100% - 2 * var(--page)); margin-inline: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html { scrollbar-color: var(--knob) var(--well); }
+
+/* Toolbar, like the app's */
+.bar { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--well) 92%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--seam); }
+.bar .wrap { display: flex; align-items: center; gap: 8px; height: 56px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; margin-right: auto; }
+.mark { display: inline-flex; align-items: flex-start; gap: 2px; padding: 4px 6px 3px; background: #0F1115; border-radius: var(--r); font: 800 18px/1 var(--head); color: var(--live); }
+.mark::before { content: ""; width: 4px; height: 4px; margin-top: 2px; background: var(--live); }
+.brand b { font: 800 22px/1 var(--head); letter-spacing: .01em; }
+.nav { display: flex; gap: 2px; }
+.nav a { color: var(--ink-2); text-decoration: none; font-size: 14px; font-weight: 500; padding: 7px 11px; border-radius: var(--r); border: 1px solid transparent; }
+.nav a:hover { color: var(--ink); background: var(--knob); border-color: var(--seam); }
+.btn { display: inline-flex; align-items: center; gap: 10px; font: 600 15px/1 var(--ui); text-decoration: none; border-radius: var(--r); padding: 12px 18px; transition: background .2s var(--ease), transform .2s var(--ease); }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn-live { background: var(--live); color: var(--live-ink); }
+.btn-live:hover { background: #5BEA8B; }
+.btn-ink { background: var(--live-ink); color: #fff; font-size: 17px; padding: 16px 22px; }
+.btn-ink:hover { background: #000; transform: translateY(-1px); }
+.btn-sm { padding: 9px 13px; font-size: 14px; }
+@media (max-width: 720px) { .nav { display: none; } }
+
+/* Headliner band: the hero is the app's own LIVE strip */
+.band { position: relative; overflow: hidden; color: var(--live-ink); background: linear-gradient(180deg, var(--band-top), var(--band-foot)); transition: background-color .25s var(--ease); isolation: isolate; }
+.band::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, var(--mute-top), var(--mute-foot)); opacity: 0; transition: opacity .22s var(--ease); }
+.band.is-muted::after { opacity: 1; }
+.band .waves { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .9; transition: opacity .22s var(--ease); }
+.band.is-muted .waves { opacity: 0; }
+.hero-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: end; padding-block: clamp(40px, 7vw, 88px) clamp(32px, 5vw, 56px); }
+.state { font: 900 clamp(7rem, 21vw, 17rem)/.8 var(--head); letter-spacing: -.02em; margin: 0 0 -.06em -.04em; color: #fff; user-select: none; }
+.hero-copy { max-width: 560px; padding-bottom: 6px; }
+.hero h1 { font: 700 clamp(1.6rem, 2.6vw, 2.2rem)/1.15 var(--ui); letter-spacing: -.015em; text-wrap: balance; }
+.hero .lede { margin-top: 14px; font-size: 17px; max-width: 46ch; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 26px; }
+.meta { font-size: 13px; }
+.meta a { color: inherit; font-weight: 600; }
+.hero-foot { display: flex; align-items: center; gap: 20px; padding-block: 14px 18px; border-top: 1px solid rgba(12, 13, 17, .18); }
+.ladder { flex: 1; display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; height: 14px; }
+.ladder i { background: rgba(0, 0, 0, .2); border-radius: 1px; transition: background-color 60ms linear; }
+.ladder i.on { background: #fff; }
+.ladder i.hot { background: var(--pick); }
+.foot-label { font-size: 12px; min-width: 64px; }
+.band-btn { appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: var(--r); font: 600 15px/1 var(--ui); color: #fff; background: rgba(0, 0, 0, .2); transition: background .15s var(--ease); }
+.band-btn:hover { background: rgba(0, 0, 0, .29); }
+.band-btn svg { width: 16px; height: 16px; }
+@media (max-width: 900px) {
+  .hero-main { grid-template-columns: 1fr; align-items: start; gap: 18px; }
+  .state { font-size: clamp(6.5rem, 34vw, 12rem); }
+}
+
+/* Product shot */
+.stage { padding-block: clamp(56px, 8vw, 104px) 0; }
+.shot-wrap { position: relative; padding-right: clamp(0px, 14vw, 180px); }
+.shot { border-radius: 12px; overflow: hidden; border: 1px solid var(--seam); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); background: var(--well); }
+.shot.pop { position: absolute; right: 0; bottom: -56px; width: clamp(150px, 24vw, 300px); border-radius: 12px; box-shadow: 0 24px 60px -10px rgba(0, 0, 0, .75); }
+.caption { margin-top: 84px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; color: var(--ink-2); font-size: 15px; max-width: 900px; }
+.caption strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+@media (max-width: 720px) { .shot-wrap { padding-right: 0; } .shot.pop { position: relative; width: 62%; margin: -40px 0 0 auto; bottom: 0; } .caption { grid-template-columns: 1fr; margin-top: 32px; } }
+
+/* Section heads */
+section { scroll-margin-top: 64px; }
+.sec { padding-block: clamp(80px, 11vw, 144px) 0; }
+.sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; align-items: end; margin-bottom: clamp(28px, 4vw, 48px); }
+.sec-head h2 { font: 900 clamp(3rem, 7vw, 5.6rem)/.92 var(--head); text-wrap: balance; letter-spacing: -.01em; text-transform: uppercase; }
+.sec-head p { color: var(--ink-2); font-size: 17px; max-width: 48ch; }
+@media (max-width: 800px) { .sec-head { grid-template-columns: 1fr; } }
+
+/* Lineup: features set like the app's scene list */
+.lineup { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--seam); }
+.lineup li { display: grid; grid-template-columns: 32% minmax(0, 1fr) 10rem; gap: 8px 32px; align-items: center; padding: 22px 16px; margin-inline: -16px; border-radius: var(--r-tight); border-bottom: 1px solid var(--seam); transition: background-color .18s var(--ease), color .18s var(--ease); }
+.lineup li:hover, .lineup li.is-pick { background: var(--pick); color: var(--live-ink); border-bottom-color: transparent; }
+.lineup li:hover p, .lineup li.is-pick p, .lineup li:hover .tag, .lineup li.is-pick .tag { color: #2A2508; }
+.lineup h3 { font: 800 clamp(1.9rem, 3.2vw, 2.6rem)/.95 var(--head); letter-spacing: .005em; text-transform: uppercase; }
+.lineup p { color: var(--ink-2); font-size: 16px; max-width: 60ch; }
+.lineup .tag { font-size: 13px; color: var(--ink-3); white-space: nowrap; text-align: right; }
+@media (max-width: 760px) { .lineup li { grid-template-columns: 1fr auto; align-items: baseline; } .lineup p { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Noise cancellation */
+.nc { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.panel { background: var(--surface); border: 1px solid var(--seam); border-radius: 12px; padding: clamp(20px, 3vw, 32px); }
+.field-label { font-size: 13px; color: var(--ink-2); display: flex; justify-content: space-between; margin-bottom: 8px; }
+.field-label b { color: var(--live); font-weight: 600; }
+.seg { display: flex; gap: 2px; padding: 2px; background: var(--well); border: 1px solid var(--seam); border-radius: var(--r); }
+.seg button { flex: 1; appearance: none; border: 1px solid transparent; background: none; color: var(--ink-2); font: 500 14px/1 var(--ui); padding: 10px 6px; border-radius: var(--r-tight); cursor: pointer; transition: color .15s, background-color .15s; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--knob); border-color: var(--seam); color: var(--ink); font-weight: 600; }
+.meters { margin-top: 26px; display: grid; gap: 14px; }
+.meter-row { display: grid; grid-template-columns: 78px 1fr; gap: 14px; align-items: center; font-size: 13px; color: var(--ink-3); }
+.meter-row .ladder { height: 12px; grid-template-columns: repeat(24, 1fr); }
+.meter-row .ladder i { background: var(--led-off); }
+.meter-row .ladder i.on { background: var(--live); }
+.meter-row .ladder i.noise { background: var(--ink-3); }
+.nc-say { margin-top: 22px; min-height: 3.2em; color: var(--ink); font-size: 16px; }
+.fine { margin-top: 10px; font-size: 12px; color: var(--ink-3); }
+.nc-copy p + p { margin-top: 14px; }
+.nc-copy p { color: var(--ink-2); font-size: 17px; max-width: 46ch; }
+.nc-copy strong { color: var(--ink); font-weight: 600; }
+@media (max-width: 900px) { .nc { grid-template-columns: 1fr; } }
+
+/* Gallery */
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 3vw, 32px); }
+.gallery figure { margin: 0; }
+.gallery figcaption { margin-top: 14px; color: var(--ink-2); font-size: 15px; max-width: 52ch; }
+.gallery figcaption b { color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) { .gallery { grid-template-columns: 1fr; } }
+
+/* Install */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--seam); }
+.steps li { padding: 26px 28px 8px 0; }
+.steps li + li { padding-left: 28px; border-left: 1px solid var(--seam); }
+.steps .n { font: 900 3.4rem/.8 var(--head); color: var(--live); }
+.steps h3 { font: 600 18px/1.3 var(--ui); margin-top: 16px; }
+.steps p { color: var(--ink-2); font-size: 15px; margin-top: 6px; }
+@media (max-width: 800px) { .steps { grid-template-columns: 1fr; } .steps li, .steps li + li { padding: 22px 0; border-left: 0; border-bottom: 1px solid var(--seam); } }
+.facts { margin-top: 40px; display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 12px 48px; font-size: 14px; }
+.facts dt { color: var(--ink-3); font-size: 12px; }
+.facts dd { margin: 2px 0 0; color: var(--ink); }
+@media (max-width: 800px) { .facts { grid-template-columns: 1fr 1fr; } }
+details { margin-top: 36px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--surface); }
+summary { cursor: pointer; padding: 14px 18px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: rotate(45deg) translateY(-3px); transition: transform .2s var(--ease); }
+details[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+.det { padding: 0 18px 18px; color: var(--ink-2); font-size: 15px; }
+.det p + p, .det p + pre, .det pre + p { margin-top: 10px; }
+pre { margin: 0; padding: 12px 14px; background: var(--well); border: 1px solid var(--seam); border-radius: var(--r-tight); overflow-x: auto; }
+code { font: 13px/1.6 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); }
+
+/* Close */
+.close { margin-top: clamp(96px, 12vw, 160px); }
+.close .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 40px; padding-block: clamp(40px, 6vw, 72px); }
+.close h2 { color: #fff; font: 900 clamp(3.4rem, 9vw, 7.5rem)/.82 var(--head); letter-spacing: -.01em; text-transform: uppercase; }
+.close .cta { margin-top: 0; }
+footer { padding-block: 32px 48px; color: var(--ink-3); font-size: 13px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
+footer a { color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Motiv8 home"><span class="mark" aria-hidden="true">M8</span><b>MOTIV8</b></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#lineup">Features</a>
+      <a href="#noise">Noise cancellation</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/sachinbhatnagar/motiv8">GitHub</a>
+    </nav>
+    <a class="btn btn-live btn-sm" href="https://github.com/sachinbhatnagar/motiv8/releases/latest/download/Motiv8.pkg">Download</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="band hero" id="band" aria-labelledby="hero-title">
+    <svg class="waves" viewBox="0 0 1440 640" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5">
+        <path d="M0 150 C 240 90 420 230 720 160 S 1200 80 1440 170"/>
+        <path d="M0 260 C 260 330 480 170 760 250 S 1180 360 1440 240"/>
+        <path d="M0 380 C 200 320 460 460 720 390 S 1220 300 1440 400"/>
+        <path d="M0 500 C 300 560 520 420 820 490 S 1240 580 1440 470"/>
+        <path d="M0 600 C 240 540 500 650 760 590 S 1200 540 1440 610"/>
+      </g>
+    </svg>
+    <div class="wrap hero-main">
+      <p class="state" id="state" aria-live="polite">LIVE</p>
+      <div class="hero-copy">
+        <h1 id="hero-title">Everything your MV7 can do, plus the things it never could.</h1>
+        <p class="lede">Motiv8 is a free Mac app for the Shure MV7. Every control the mic has, plus noise cancellation, scenes, per-app automations and a mute key that works everywhere.</p>
+        <div class="cta">
+          <a class="btn btn-ink" href="https://github.com/sachinbhatnagar/motiv8/releases/latest/download/Motiv8.pkg">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 14h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download for Mac
+          </a>
+          <span class="meta">Free · macOS 26 or later · 17 MB<br>Notarized by Apple · open source</span>
+        </div>
+      </div>
+    </div>
+    <div class="wrap hero-foot">
+      <span class="foot-label">Input <span class="sr">(demo level)</span></span>
+      <div class="ladder" id="ladder" aria-hidden="true"></div>
+      <button class="band-btn" id="mute" type="button" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15"/><path class="slash" d="M2 2l12 12"/></g></svg>
+        <span id="mute-label">Mute</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="stage" aria-label="The app">
+    <div class="wrap">
+      <div class="shot-wrap">
+        <div class="shot"><img src="assets/shots/window-scene-podcast-dark.jpg" width="2200" height="1520" alt="The Motiv8 main window: a green LIVE strip with gain and input level, a list of scenes on the left, and the Podcast scene open with Voice, Noise cancellation, EQ, Compressor and Monitoring controls."></div>
+        <div class="shot pop"><img src="assets/shots/popover-dark.jpg" width="720" height="1788" alt="The Motiv8 menu-bar panel: LIVE band with a Mute button, gain readout, Auto Level and Manual switch, monitor mix slider and the scene list." loading="lazy"></div>
+      </div>
+      <div class="caption">
+        <p><strong>Lives in your menu bar.</strong>Click the M8 icon for mute, level, monitor mix and scenes. Nothing to open, nothing in the Dock.</p>
+        <p><strong>A full window when you want it.</strong>Set up EQ, compression and scenes in one place. Changes on the mic itself show up instantly.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="lineup" aria-labelledby="lineup-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="lineup-title">The full lineup</h2>
+        <p>Everything the MV7 can do, in a native app built for Apple silicon and Intel Macs. No account, no tracking, nothing to sign up for.</p>
+      </div>
+      <ul class="lineup">
+        <li class="is-pick"><h3>Every control</h3><p>Gain, Auto Level, EQ, compressor, limiter, monitor mix, headphone volume, the lights and the touch-panel lock. Plain-English tips explain each one.</p><span class="tag">Live sync</span></li>
+        <li><h3>Noise cancellation</h3><p>Removes fans, keyboards and traffic before Zoom, OBS or Audacity hear them. Runs entirely on your Mac.</p><span class="tag">On-device</span></li>
+        <li><h3>Scenes</h3><p>Save a whole setup as Podcast, Streaming or Meetings and switch with one click from the menu bar.</p><span class="tag">One click</span></li>
+        <li><h3>Automations</h3><p>Pick a scene for each app. Open Audacity and Podcast switches on; join Zoom and Meetings takes over.</p><span class="tag">Per app</span></li>
+        <li><h3>Mute key</h3><p>One keyboard shortcut mutes you in every app. Toggle, push to talk or push to mute, with an on-screen badge.</p><span class="tag">Works everywhere</span></li>
+        <li><h3>Shortcuts and links</h3><p>Control the mic from the Shortcuts app, a Stream Deck or a script with motiv8:// links.</p><span class="tag">Automate</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" id="noise" aria-labelledby="noise-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="noise-title">Quiet room, anywhere</h2>
+        <p>Motiv8 adds a microphone called <strong>Motiv8 Mic</strong> to your Mac. Pick it in any app and it hears your voice without the room.</p>
+      </div>
+      <div class="nc">
+        <div class="nc-copy">
+          <p><strong>Pick a level per scene.</strong> Light takes the edge off a fan. Medium handles most rooms. Strong clears a busy café. Custom lets you set the exact amount.</p>
+          <p><strong>Private by design.</strong> Your audio is cleaned on your Mac by DeepFilterNet, an open-source speech model. It never leaves your computer.</p>
+          <p><strong>Works with everything.</strong> Zoom, Meet, Teams, OBS, Audacity, Logic: if it lets you choose a microphone, it works.</p>
+        </div>
+        <div class="panel" role="group" aria-labelledby="nc-label">
+          <div class="field-label"><span id="nc-label">Noise cancellation</span><b id="nc-badge">Active</b></div>
+          <div class="seg" id="nc-seg">
+            <button type="button" data-level="0" aria-pressed="false">Off</button>
+            <button type="button" data-level="1" aria-pressed="false">Light</button>
+            <button type="button" data-level="2" aria-pressed="true">Medium</button>
+            <button type="button" data-level="3" aria-pressed="false">Strong</button>
+          </div>
+          <div class="meters" aria-hidden="true">
+            <div class="meter-row"><span>Your voice</span><div class="ladder" id="m-voice"></div></div>
+            <div class="meter-row"><span>Room noise</span><div class="ladder" id="m-noise"></div></div>
+          </div>
+          <p class="nc-say" id="nc-say" aria-live="polite"></p>
+          <p class="fine">Illustration of what each level does. The real app adjusts live as you speak.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="more-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="more-title">Set it once</h2>
+        <p>Scenes, automations and hotkeys do the switching for you, so you can stop thinking about the mic and get on with the show.</p>
+      </div>
+      <div class="gallery">
+        <figure>
+          <div class="shot"><img src="assets/shots/window-automations-dark.jpg" width="2200" height="1520" alt="The Automations page: apps grouped under the scene they switch to." loading="lazy"></div>
+          <figcaption><b>Automations.</b> Drop an app on a scene and Motiv8 switches when that app comes to the front. A Manual mode pauses everything while you fine-tune.</figcaption>
+        </figure>
+        <figure>
+          <div class="shot"><img src="assets/shots/window-hotkeys-dark.jpg" width="2200" height="1520" alt="The Hotkeys page: a mute shortcut with toggle, push to talk and push to mute, and a shortcut for each scene." loading="lazy"></div>
+          <figcaption><b>Hotkeys.</b> A mute shortcut that works in every app, plus a shortcut for each scene. Optional click sound and on-screen badge.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="install-title">Up in a minute</h2>
+        <p>One standard Mac installer puts the app and the Motiv8 Mic in place. No drivers to hunt for, no extensions to approve.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="n" aria-hidden="true">1</span><h3>Download the installer</h3><p>Motiv8.pkg, signed and notarized by Apple, so it opens without warnings.</p></li>
+        <li><span class="n" aria-hidden="true">2</span><h3>Open it and follow along</h3><p>macOS asks for your password once, to add the Motiv8 Mic for noise cancellation.</p></li>
+        <li><span class="n" aria-hidden="true">3</span><h3>Plug in your MV7</h3><p>Connect it by USB. Motiv8 appears in the menu bar, ready to go.</p></li>
+      </ol>
+      <dl class="facts">
+        <div><dt>Requires</dt><dd>macOS 26 or later</dd></div>
+        <div><dt>Runs on</dt><dd>Apple silicon and Intel</dd></div>
+        <div><dt>Works with</dt><dd>Shure MV7 over USB</dd></div>
+        <div><dt>Price</dt><dd>Free, MIT licence</dd></div>
+      </dl>
+      <details>
+        <summary>Uninstalling Motiv8</summary>
+        <div class="det">
+          <p>Quit Motiv8 and move it from Applications to the Trash. To remove the Motiv8 Mic too, run this in Terminal and enter your password:</p>
+          <pre><code>sudo rm -rf /Library/Audio/Plug-Ins/HAL/Motiv8Mic.driver &amp;&amp; sudo killall coreaudiod</code></pre>
+          <p>Your scenes are kept in ~/Library/Application Support/Motiv8 if you want to delete those as well.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="band close" aria-labelledby="close-title">
+    <svg class="waves" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5">
+        <path d="M0 80 C 300 20 520 150 820 80 S 1240 30 1440 110"/>
+        <path d="M0 190 C 260 250 500 120 780 190 S 1200 260 1440 170"/>
+        <path d="M0 280 C 240 230 480 320 760 270 S 1220 220 1440 290"/>
+      </g>
+    </svg>
+    <div class="wrap">
+      <h2 id="close-title">Go live</h2>
+      <div class="cta">
+        <a class="btn btn-ink" href="https://github.com/sachinbhatnagar/motiv8/releases/latest/download/Motiv8.pkg">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 14h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Mac
+        </a>
+        <span class="meta">Free · macOS 26 or later<br><a href="https://github.com/sachinbhatnagar/motiv8/releases">All releases and notes</a></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Made by Sachin Bhatnagar · Studio 8 Collective · <a href="https://stacksauce.dev">stacksauce.dev</a> · <a href="https://github.com/sachinbhatnagar/motiv8">Source on GitHub</a></p>
+    <p>Not affiliated with Shure Inc. Shure and MV7 are trademarks of Shure Inc.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fill = (el, n) => { for (let i = 0; i < n; i++) el.appendChild(document.createElement("i")); return [...el.children]; };
+
+  // Hero: the band is the app's headliner. A synthetic voice drives the meter; Mute flips the band.
+  const band = document.getElementById("band"), state = document.getElementById("state");
+  const muteBtn = document.getElementById("mute"), muteLabel = document.getElementById("mute-label");
+  const segs = fill(document.getElementById("ladder"), 32);
+  let muted = false, t = 0, level = 0;
+  const draw = (v) => { const lit = Math.round(v * segs.length), hot = Math.floor(segs.length * .85);
+    segs.forEach((s, i) => { s.className = i < lit ? (i >= hot ? "hot" : "on") : ""; }); };
+  const setMuted = (m) => {
+    muted = m; band.classList.toggle("is-muted", m); state.textContent = m ? "MUTED" : "LIVE";
+    muteBtn.setAttribute("aria-pressed", String(m)); muteLabel.textContent = m ? "Unmute" : "Mute";
+    if (m) draw(0);
+  };
+  muteBtn.addEventListener("click", () => setMuted(!muted));
+  if (reduce) draw(.55);
+  else (function tick() {
+    t += 1;
+    // Phrases of speech with pauses: a slow envelope times a faster syllable wobble.
+    const phrase = Math.max(0, Math.sin(t / 55)) ** .6, syll = .55 + .45 * Math.abs(Math.sin(t / 4.3) * Math.sin(t / 7.1));
+    const target = .12 + .78 * phrase * syll;
+    level += (target - level) * (target > level ? .5 : .12);
+    if (!muted) draw(level);
+    setTimeout(tick, 60);
+  })();
+
+  // Noise demo: levels the real model uses (dB of reduction), drawn as a falling noise floor.
+  const voice = fill(document.getElementById("m-voice"), 24), noise = fill(document.getElementById("m-noise"), 24);
+  const say = document.getElementById("nc-say"), badge = document.getElementById("nc-badge");
+  const copy = [
+    "Off: your mic exactly as it sounds, room and all.",
+    "Light: takes the edge off fans and hum. Your voice stays untouched.",
+    "Medium: removes most steady background noise. Right for most rooms.",
+    "Strong: clears as much as possible, for busy, noisy places."
+  ];
+  const noiseFloor = [13, 8, 4, 1];
+  const set = (lv) => {
+    document.querySelectorAll("#nc-seg button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.level === lv)));
+    voice.forEach((s, i) => s.className = i < 18 ? "on" : "");
+    noise.forEach((s, i) => s.className = i < noiseFloor[lv] ? "noise" : "");
+    say.textContent = copy[lv]; badge.textContent = lv ? "Active" : "Off";
+    badge.style.color = lv ? "" : "var(--ink-3)";
+  };
+  document.getElementById("nc-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) set(+b.dataset.level); });
+  set(2);
+
+  // Lineup: the picked row follows the pointer, like selecting a scene.
+  const rows = [...document.querySelectorAll(".lineup li")];
+  rows.forEach(r => r.addEventListener("pointerenter", () => rows.forEach(x => x.classList.toggle("is-pick", x === r))));
+})();
+</script>
+</body>
+</html>

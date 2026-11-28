@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "sf mono",
+        "createdAt": "2026-11-28T12:33:12.601Z",
+        "reason": "agent: monospace only in the uninstall Terminal command code block"
+      }
+    ]
+  }
+}
