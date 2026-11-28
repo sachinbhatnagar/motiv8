@@ -156,6 +156,35 @@ section { scroll-margin-top: 64px; }
 .gallery figcaption b { color: var(--ink); font-weight: 600; }
 @media (max-width: 760px) { .gallery { grid-template-columns: 1fr; } }
 
+
+/* Comparison: LED-ladder bars, Motiv8 lit green, the other app in grey */
+.vs { border-top: 1px solid var(--seam); }
+.vs-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr); gap: 12px 40px; padding: 26px 0; border-bottom: 1px solid var(--seam); align-items: center; }
+.vs-row h3 { font: 600 16px/1.3 var(--ui); }
+.vs-row h3 small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.vs-bars { display: grid; gap: 10px; }
+.vs-bar { display: grid; grid-template-columns: 96px minmax(0, 1fr) 92px; gap: 14px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.vs-bar b { font: 800 22px/1 var(--head); color: var(--ink); text-align: right; letter-spacing: .01em; }
+.vs-bar.us b { color: var(--live); }
+.leds { display: grid; grid-template-columns: repeat(40, 1fr); gap: 2px; height: 12px; }
+.leds i { background: var(--led-off); border-radius: 1px; }
+.vs-bar.us .leds i.on { background: var(--live); }
+.vs-bar.them .leds i.on { background: var(--ink-3); }
+.vs-x { font: 900 clamp(2.2rem, 4vw, 3.2rem)/.9 var(--head); color: var(--live); }
+.vs-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 0; }
+.vs-facts div { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--seam); }
+.vs-facts div + div { padding-left: 24px; border-left: 1px solid var(--seam); }
+.vs-facts dt { font-size: 13px; color: var(--ink-3); }
+.vs-facts dd { margin: 6px 0 0; font-size: 15px; color: var(--ink-2); }
+.vs-facts dd strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+.vs-note { margin-top: 18px; font-size: 12px; color: var(--ink-3); max-width: 90ch; }
+@media (max-width: 760px) {
+  .vs-row { grid-template-columns: 1fr; }
+  .vs-bar { grid-template-columns: 76px minmax(0, 1fr) 72px; }
+  .vs-facts { grid-template-columns: 1fr; }
+  .vs-facts div, .vs-facts div + div { padding: 18px 0; border-left: 0; }
+}
+
 /* Install */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--seam); }
 .steps li { padding: 26px 28px 8px 0; }
@@ -198,6 +227,7 @@ footer a { color: var(--ink-2); }
     <nav class="nav" aria-label="Sections">
       <a href="#lineup">Features</a>
       <a href="#noise">Noise cancellation</a>
+      <a href="#compare">Compare</a>
       <a href="#install">Install</a>
       <a href="https://github.com/sachinbhatnagar/motiv8">GitHub</a>
     </nav>
@@ -227,7 +257,7 @@ footer a { color: var(--ink-2); }
             Download for Mac
             <span class="tally" aria-hidden="true"></span>
           </a>
-          <span class="meta">Free · macOS 26 or later · 17 MB<br>Notarized by Apple · open source</span>
+          <span class="meta">Free · macOS 26 or later · 17 MB<br>Open source, no account needed</span>
         </div>
       </div>
     </div>
@@ -322,6 +352,51 @@ footer a { color: var(--ink-2); }
     </div>
   </section>
 
+  <section class="sec" id="compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="compare-title">Small on purpose</h2>
+        <p>Shure's MOTIV Mix is built on Electron and carries a whole web browser inside it. Motiv8 is a native Mac app, so it stays out of the way of your recording.</p>
+      </div>
+      <div class="vs">
+        <div class="vs-row">
+          <div><h3>Space on your Mac<small>Installed size</small></h3><p class="vs-x">18× smaller</p></div>
+          <div class="vs-bars">
+            <div class="vs-bar us"><span>Motiv8</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>33 MB</b></div>
+            <div class="vs-bar them"><span>MOTIV Mix</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><b>618 MB</b></div>
+          </div>
+        </div>
+        <div class="vs-row">
+          <div><h3>Memory<small>While running, idle</small></h3><p class="vs-x">10× less</p></div>
+          <div class="vs-bars">
+            <div class="vs-bar us"><span>Motiv8</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>56 MB</b></div>
+            <div class="vs-bar them"><span>MOTIV Mix</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><b>557 MB</b></div>
+          </div>
+        </div>
+        <div class="vs-row">
+          <div><h3>Processor<small>At idle, share of one core</small></h3><p class="vs-x">50× lighter</p></div>
+          <div class="vs-bars">
+            <div class="vs-bar us"><span>Motiv8</span><div class="leds" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>1%</b></div>
+            <div class="vs-bar them"><span>MOTIV Mix</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><b>52%</b></div>
+          </div>
+        </div>
+        <div class="vs-row">
+          <div><h3>Processes<small>Running at once</small></h3><p class="vs-x">One app</p></div>
+          <div class="vs-bars">
+            <div class="vs-bar us"><span>Motiv8</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>1</b></div>
+            <div class="vs-bar them"><span>MOTIV Mix</span><div class="leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><b>6</b></div>
+          </div>
+        </div>
+      </div>
+      <dl class="vs-facts">
+        <div><dt>Built with</dt><dd><strong>Motiv8: Swift and Rust</strong>MOTIV Mix: Electron, with a bundled Chromium browser</dd></div>
+        <div><dt>Where it lives</dt><dd><strong>Motiv8: your menu bar</strong>Mute, level and scenes are one click away, with no window to keep open</dd></div>
+        <div><dt>Runs on</dt><dd><strong>Motiv8: Apple silicon and Intel</strong>MOTIV Mix 1.10.1: Apple silicon only</dd></div>
+      </dl>
+      <p class="vs-note">Measured on one Apple silicon Mac with a Shure MV7 connected: Motiv8 0.1.0 idle in the menu bar, MOTIV Mix 1.10.1 idle with its window open, after both had settled. Memory is the total footprint of every process the app runs. Your numbers will vary.</p>
+    </div>
+  </section>
+
   <section class="sec" id="install" aria-labelledby="install-title">
     <div class="wrap">
       <div class="sec-head">
@@ -329,7 +404,7 @@ footer a { color: var(--ink-2); }
         <p>One standard Mac installer puts the app and the Motiv8 Mic in place. No drivers to hunt for, no extensions to approve.</p>
       </div>
       <ol class="steps">
-        <li><span class="n" aria-hidden="true">1</span><h3>Download the installer</h3><p>Motiv8.pkg, signed and notarized by Apple, so it opens without warnings.</p></li>
+        <li><span class="n" aria-hidden="true">1</span><h3>Download the installer</h3><p>Motiv8.pkg, a standard Mac installer of about 17 MB.</p></li>
         <li><span class="n" aria-hidden="true">2</span><h3>Open it and follow along</h3><p>macOS asks for your password once, to add the Motiv8 Mic for noise cancellation.</p></li>
         <li><span class="n" aria-hidden="true">3</span><h3>Plug in your MV7</h3><p>Connect it by USB. Motiv8 appears in the menu bar, ready to go.</p></li>
       </ol>
@@ -345,6 +420,7 @@ footer a { color: var(--ink-2); }
           <p>Quit Motiv8 and move it from Applications to the Trash. To remove the Motiv8 Mic too, run this in Terminal and enter your password:</p>
           <pre><code>sudo rm -rf /Library/Audio/Plug-Ins/HAL/Motiv8Mic.driver &amp;&amp; sudo killall coreaudiod</code></pre>
           <p>Your scenes are kept in ~/Library/Application Support/Motiv8 if you want to delete those as well.</p>
+          <p>Versions after 0.1.0 do all of this for you: <strong>Device</strong>, then <strong>Uninstall Motiv8</strong>.</p>
         </div>
       </details>
     </div>

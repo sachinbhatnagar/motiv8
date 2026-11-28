@@ -45,6 +45,7 @@ enum Tip {
     static let identify = "Flashes the lights on this mic, handy when more than one is plugged in."
     static let links = "Lets Stream Deck, Shortcuts and scripts change the mic using motiv8:// links."
     static let openAtLogin = "Starts Motiv8 in the menu bar when you log in."
+    static let uninstall = "Removes Motiv8 and the Motiv8 Mic from this Mac. You can keep or delete your scenes."
     static let updates = "Looks for new versions of Motiv8 in the background and offers to install them."
 
     // Appearance

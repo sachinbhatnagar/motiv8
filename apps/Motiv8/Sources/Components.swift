@@ -356,3 +356,15 @@ struct M8Mark: View {
         .accessibilityLabel("Motiv8")
     }
 }
+
+/// A `Menu` that offscreen snapshots can draw: ImageRenderer paints real menus as
+/// placeholder blocks, so snapshots show only the label.
+struct SnapMenu<Content: View, MenuLabel: View>: View {
+    @Environment(\.isSnapshot) private var isSnapshot
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let label: () -> MenuLabel
+
+    var body: some View {
+        if isSnapshot { label() } else { Menu(content: content, label: label) }
+    }
+}

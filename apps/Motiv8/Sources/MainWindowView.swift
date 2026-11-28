@@ -161,7 +161,7 @@ private struct MicPicker: View {
         let devices = model.devices.values.sorted { $0.serial < $1.serial }
         Group {
             if devices.count > 1 {
-                Menu {
+                SnapMenu {
                     ForEach(devices, id: \.serial) { d in
                         Button("Shure MV7 (\(d.serial.suffix(4)))") { model.selectedSerial = d.serial }
                     }
@@ -535,7 +535,7 @@ private struct SceneEditor: View {
                 Image(systemName: "ellipsis").frame(width: 28, height: 28)
                     .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Palette.seam))
             } else {
-            Menu {
+            SnapMenu {
                 Button("Use the mic's current settings") { useCurrent() }
                 Divider()
                 Button("Delete...", role: .destructive) { confirmDelete = true }
@@ -688,6 +688,7 @@ private struct DevicePage: View {
     let device: DeviceSnapshot
     @AppStorage("appearance") private var appearance = "system"
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var confirmUninstall = false
 
     var body: some View {
         Scrolling {
@@ -734,8 +735,21 @@ private struct DevicePage: View {
                             .font(Typeface.ui(11)).foregroundStyle(Palette.ink3)
                         FieldLabel(text: "Appearance")
                         PosterSegmented(options: [("system", "System"), ("light", "Light"), ("dark", "Dark")], selection: appearance, tip: Tip.appearance) { appearance = $0 }
+                        Rectangle().fill(Palette.seam).frame(height: 1).padding(.top, 6)
+                        HStack(spacing: 12) {
+                            SecondaryButton(title: "Uninstall Motiv8...") { confirmUninstall = true }
+                                .help(Tip.uninstall)
+                            Text("Removes the app and the Motiv8 Mic.").font(Typeface.ui(12)).foregroundStyle(Palette.ink3)
+                        }
                     }
                     .frame(width: 440)
+                    .confirmationDialog("Uninstall Motiv8?", isPresented: $confirmUninstall) {
+                        Button("Uninstall", role: .destructive) { uninstall(deleteScenes: false) }
+                        Button("Uninstall and Delete My Scenes", role: .destructive) { uninstall(deleteScenes: true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This removes the Motiv8 app and the Motiv8 Mic from this Mac. Apps using Motiv8 Mic will lose it, and macOS will ask for your password once.")
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         Text("About this MV7").font(Typeface.ui(14, .semibold)).padding(.bottom, 8)
                         info("Serial", device.serial)
@@ -754,6 +768,12 @@ private struct DevicePage: View {
                 }
             }
             .padding(.horizontal, 40).padding(.vertical, 28)
+        }
+    }
+
+    private func uninstall(deleteScenes: Bool) {
+        do { try Uninstaller.run(deleteScenes: deleteScenes) } catch {
+            if let message = (error as? LocalizedError)?.errorDescription { model.notice = message }
         }
     }
 

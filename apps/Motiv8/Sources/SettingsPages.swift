@@ -103,6 +103,7 @@ struct HotkeysPage: View {
 
 struct AutomationsPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.isSnapshot) private var isSnapshot
     @State private var automations = Automations.shared
 
     private struct Rule: Identifiable {
@@ -122,7 +123,7 @@ struct AutomationsPage: View {
                         .font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
                 }
                 Spacer()
-                Menu {
+                SnapMenu {
                     ForEach(model.scenes) { scene in
                         Button(scene.name) { addRule(to: scene) }
                     }
@@ -165,17 +166,37 @@ struct AutomationsPage: View {
         .padding(.horizontal, 40).padding(.vertical, 28)
     }
 
+    /// Redraws an icon into a plain 44x44 sRGB bitmap.
+    private static func flattened(_ icon: NSImage) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: 44, height: 44, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        icon.draw(in: NSRect(x: 0, y: 0, width: 44, height: 44))
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
+
     private func row(header: Bool, icon: NSImage?, app: String, scene: Rule?, last: String, on: Rule?) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 10) {
-                if let icon { Image(nsImage: icon).resizable().frame(width: 22, height: 22) }
+                if let icon {
+                    // ImageRenderer washes out the whole snapshot when it draws a multi-representation
+                    // app icon, so snapshots get a flattened bitmap of it instead.
+                    if isSnapshot, let cg = Self.flattened(icon) {
+                        Image(decorative: cg, scale: 2).resizable().frame(width: 22, height: 22)
+                    } else {
+                        Image(nsImage: icon).resizable().frame(width: 22, height: 22)
+                    }
+                }
                 Text(app).font(header ? Typeface.ui(11, .semibold) : Typeface.ui(13, .medium))
                     .foregroundStyle(header ? Palette.ink3 : Palette.ink)
             }
             .frame(width: 280, alignment: .leading)
             Group {
                 if let rule = scene {
-                    Menu {
+                    SnapMenu {
                         ForEach(model.scenes) { target in
                             Button(target.name) { move(rule, to: target) }
                         }
