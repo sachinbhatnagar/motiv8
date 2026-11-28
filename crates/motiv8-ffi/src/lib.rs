@@ -62,6 +62,10 @@ pub enum FfiNoise {
     Light,
     Medium,
     Strong,
+    /// 0 to 40 dB, set on a slider.
+    Custom {
+        db: u8,
+    },
 }
 
 /// DeepFilterNet attenuation limit for a level, in dB (0 = untouched).
@@ -76,6 +80,7 @@ fn noise_in(n: FfiNoise) -> NoiseLevel {
         FfiNoise::Light => NoiseLevel::Light,
         FfiNoise::Medium => NoiseLevel::Medium,
         FfiNoise::Strong => NoiseLevel::Strong,
+        FfiNoise::Custom { db } => NoiseLevel::Custom(db),
     }
 }
 
@@ -85,6 +90,7 @@ fn noise_out(n: NoiseLevel) -> FfiNoise {
         NoiseLevel::Light => FfiNoise::Light,
         NoiseLevel::Medium => FfiNoise::Medium,
         NoiseLevel::Strong => FfiNoise::Strong,
+        NoiseLevel::Custom(db) => FfiNoise::Custom { db },
     }
 }
 

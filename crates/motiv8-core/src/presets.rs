@@ -44,7 +44,12 @@ pub enum NoiseLevel {
     Light,
     Medium,
     Strong,
+    /// Attenuation limit chosen on a slider, 0 to `MAX_CUSTOM_NOISE_DB`.
+    Custom(u8),
 }
+
+/// Top of the Custom slider. Beyond ~40 dB the model starts to damage the voice.
+pub const MAX_CUSTOM_NOISE_DB: u8 = 40;
 
 impl NoiseLevel {
     /// DeepFilterNet attenuation limit in dB (0 = pass through untouched).
@@ -55,6 +60,7 @@ impl NoiseLevel {
             NoiseLevel::Medium => 24.0,
             // Unlimited (100 dB) starts to eat into the voice; 36 dB keeps it natural.
             NoiseLevel::Strong => 36.0,
+            NoiseLevel::Custom(db) => db.min(MAX_CUSTOM_NOISE_DB) as f32,
         }
     }
 }
@@ -201,6 +207,9 @@ impl Scene {
             .is_some_and(|g| Gain::from_steps(g).is_none())
         {
             return Err(bad("gain must be 0-36 dB"));
+        }
+        if matches!(self.noise, Some(NoiseLevel::Custom(db)) if db > MAX_CUSTOM_NOISE_DB) {
+            return Err(bad("noise cancellation must be 0-40 dB"));
         }
         if MonitorMix::new(self.monitor_mix).is_none() {
             return Err(bad("monitor mix must be 0-26"));
@@ -487,6 +496,12 @@ mod tests {
         assert!(text.contains(r#""noise": "strong""#), "{text}");
         assert_eq!(NoiseLevel::Light.attenuation_db(), 12.0);
         assert_eq!(NoiseLevel::Strong.attenuation_db(), 36.0);
+        assert_eq!(NoiseLevel::Custom(18).attenuation_db(), 18.0);
+        let json = serde_json::to_string(&NoiseLevel::Custom(18)).unwrap();
+        assert_eq!(json, r#"{"custom":18}"#);
+        let mut over = built_in()[0].clone();
+        over.noise = Some(NoiseLevel::Custom(41));
+        assert!(over.validate().is_err());
     }
 
     #[test]

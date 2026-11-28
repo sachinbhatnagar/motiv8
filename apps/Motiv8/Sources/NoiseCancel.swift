@@ -190,8 +190,10 @@ final class NoiseCancel {
     }
 }
 
-extension FfiNoise: CaseIterable {
-    public static var allCases: [FfiNoise] { [.off, .light, .medium, .strong] }
+extension FfiNoise {
+    /// The four presets; Custom is its own segment with a slider.
+    static let presets: [FfiNoise] = [.off, .light, .medium, .strong]
+    static let customRange = 0...40
 
     var label: String {
         switch self {
@@ -199,14 +201,36 @@ extension FfiNoise: CaseIterable {
         case .light: "Light"
         case .medium: "Medium"
         case .strong: "Strong"
+        case .custom(let db): "Custom \(db) dB"
         }
     }
 
-    var key: String { label.lowercased() }
+    /// Reduction in whole dB (what the slider shows).
+    var db: Int { Int(noiseAttenuationDb(level: self).rounded()) }
+
+    var key: String {
+        if case .custom(let db) = self { return "custom:\(db)" }
+        return label.lowercased()
+    }
 
     init?(key: String?) {
-        guard let match = FfiNoise.allCases.first(where: { $0.key == key }) else { return nil }
-        self = match
+        guard let key else { return nil }
+        if key.hasPrefix("custom:"), let db = UInt8(key.dropFirst(7)), Int(db) <= Self.customRange.upperBound {
+            self = .custom(db: db)
+        } else if let match = Self.presets.first(where: { $0.key == key }) {
+            self = match
+        } else {
+            return nil
+        }
+    }
+}
+
+/// Segments of the noise picker: the presets plus Custom.
+enum NoiseKind: Hashable {
+    case preset(FfiNoise), custom
+
+    init(_ n: FfiNoise) {
+        if case .custom = n { self = .custom } else { self = .preset(n) }
     }
 }
 
@@ -484,7 +508,28 @@ struct NoiseField: View {
                         .foregroundStyle(noise.status == .running ? Palette.signal : Palette.ink3)
                 }
             }
-            PosterSegmented(options: FfiNoise.allCases.map { ($0, $0.label) }, selection: selection) { onPick($0) }
+            PosterSegmented(options: FfiNoise.presets.map { (NoiseKind.preset($0), $0.label) } + [(.custom, "Custom")],
+                            selection: selection.map(NoiseKind.init)) { kind in
+                switch kind {
+                case .preset(let n): onPick(n)
+                // Start the slider where the current setting already is.
+                case .custom: onPick(.custom(db: UInt8(min(selection?.db ?? 18, FfiNoise.customRange.upperBound))))
+                }
+            }
+            if case .custom(let db) = selection {
+                VStack(spacing: 7) {
+                    HStack {
+                        Text("Reduction").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                        Spacer()
+                        Text("\(db) dB").font(Typeface.ui(12, .semibold))
+                    }
+                    PosterSlider(value: Int(db), range: FfiNoise.customRange, ticks: [0, 12, 24, 36]) {
+                        onPick(.custom(db: UInt8($0)))
+                    }
+                    HStack { FieldLabel(text: "Gentle"); Spacer(); FieldLabel(text: "Maximum") }
+                }
+                .padding(.top, 4)
+            }
         }
     }
 }
