@@ -19,5 +19,6 @@ else
   sudo ditto "$ROOT/build/driver/Motiv8Mic.driver" "$DRIVER"
   sudo chown -R root:wheel "$DRIVER"
 fi
-sudo launchctl kickstart -k system/com.apple.audio.coreaudiod
+# SIP blocks `launchctl kickstart` on coreaudiod; killing it makes launchd restart it.
+sudo killall coreaudiod
 echo "Done. Core Audio restarted."

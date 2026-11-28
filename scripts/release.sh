@@ -107,7 +107,8 @@ ditto --norsrc --noextattr --noqtn "$ROOT/build/driver/Motiv8Mic.driver" "$STAGE
 # Core Audio only loads drivers at start, so restart it once the driver is in place.
 cat > "$STAGE/scripts/postinstall" <<'SH'
 #!/bin/sh
-launchctl kickstart -k system/com.apple.audio.coreaudiod 2>/dev/null || killall coreaudiod 2>/dev/null
+# SIP blocks `launchctl kickstart` on coreaudiod; launchd restarts it after a kill.
+killall coreaudiod 2>/dev/null
 exit 0
 SH
 chmod +x "$STAGE/scripts/postinstall"
