@@ -2,7 +2,9 @@ import AppKit
 import Observation
 
 /// Switches scenes when an app with a rule comes to the front. Sticky: the
-/// scene stays until another rule fires (no rule match keeps the current one).
+/// scene stays until another rule fires (no rule match keeps the current one),
+/// and a rule never re-applies the scene that was applied last, so tweaks made
+/// while bouncing between Motiv8 and the recording app survive.
 @MainActor
 @Observable
 final class Automations {
@@ -11,6 +13,13 @@ final class Automations {
     var isEnabled = UserDefaults.standard.object(forKey: "automationsEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(isEnabled, forKey: "automationsEnabled") }
     }
+    /// Manual mode: the user is adjusting by hand, so no rule fires until a scene is applied.
+    var isManual = UserDefaults.standard.bool(forKey: "manualMode") {
+        didSet { UserDefaults.standard.set(isManual, forKey: "manualMode") }
+    }
+    /// The scene most recently applied, by a rule or by hand.
+    @ObservationIgnored var lastAppliedSceneId: String?
+
     /// bundle id -> last time its rule switched the scene.
     private(set) var lastFired: [String: Date] =
         (UserDefaults.standard.dictionary(forKey: "automationsLastFired") as? [String: Date]) ?? [:]
@@ -30,9 +39,10 @@ final class Automations {
 
     private func appActivated(_ bundleId: String) {
         let model = AppModel.shared
-        guard isEnabled, model.device != nil,
+        guard isEnabled, !isManual, model.device != nil,
               let sceneId = model.core.sceneForApp(bundleId: bundleId),
-              sceneId != model.activeSceneId, model.applyingSceneId == nil else { return }
+              sceneId != model.activeSceneId, sceneId != lastAppliedSceneId,
+              model.applyingSceneId == nil else { return }
         model.applyScene(id: sceneId)
         lastFired[bundleId] = Date()
         UserDefaults.standard.set(lastFired, forKey: "automationsLastFired")

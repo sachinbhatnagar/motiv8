@@ -92,12 +92,36 @@ private struct ConnectedPopover: View {
                     .buttonStyle(.plain).font(Typeface.ui(11, .semibold)).foregroundStyle(Palette.link)
             }
             .padding(.horizontal, 10).padding(.bottom, 6)
+            ManualRow()
             ForEach(model.scenes) { scene in
-                SceneRow(scene: scene, isActive: scene.id == model.activeSceneId,
+                SceneRow(scene: scene, isActive: !Automations.shared.isManual && scene.id == model.activeSceneId,
                          isApplying: scene.id == model.applyingSceneId) { model.applyScene(scene) }
             }
         }
         .padding(.horizontal, 6).padding(.top, 12).padding(.bottom, 10)
+    }
+}
+
+/// Always-present row: hand control. Pauses automations until a scene is applied.
+struct ManualRow: View {
+    var body: some View {
+        let on = Automations.shared.isManual
+        Button { Automations.shared.isManual = true } label: {
+            HStack(spacing: 12) {
+                Text("MANUAL").font(Typeface.head(18, .bold)).tracking(0.4)
+                    .frame(width: 118, alignment: .leading)
+                Text(on ? "Automations paused" : "Adjust by hand").font(Typeface.ui(12))
+                    .foregroundStyle(on ? Palette.pickInk : Palette.ink2)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(on ? Palette.pickInk : Palette.ink)
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 4).fill(on ? Palette.pick : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Manual, automations paused" : "Manual: pause automations")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

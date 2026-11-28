@@ -135,6 +135,14 @@ struct AutomationsPage: View {
                 .foregroundStyle(Palette.liveInk)
             }
             PosterCheck(title: "Switch scenes automatically", isOn: automations.isEnabled) { automations.isEnabled = $0 }
+            if automations.isManual {
+                HStack(spacing: 8) {
+                    Text("Paused while Manual is selected. Applying any scene resumes them.")
+                        .font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                    Button("Resume now") { automations.isManual = false }
+                        .buttonStyle(.plain).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
+                }
+            }
             VStack(spacing: 0) {
                 row(header: true, icon: nil, app: "App", scene: nil, last: "Last switched", on: nil)
                 if rules.isEmpty {

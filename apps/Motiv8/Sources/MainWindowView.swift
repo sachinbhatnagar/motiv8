@@ -329,10 +329,17 @@ private struct ScenesPage: View {
 
     private var currentRow: some View {
         let isSel = selected == "current"
-        return Button { selected = "current" } label: {
+        let manual = Automations.shared.isManual
+        return Button { selected = "current"; Automations.shared.isManual = true } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text("CURRENT").font(Typeface.head(20, .bold)).tracking(0.3)
-                Text(model.activeScene.map { "Live · matches \($0.name)" } ?? "Live · not saved as a scene")
+                HStack(spacing: 6) {
+                    Text("MANUAL").font(Typeface.head(20, .bold)).tracking(0.3)
+                    if manual {
+                        Circle().fill(isSel ? Palette.pickInk : Palette.signal).frame(width: 6, height: 6)
+                            .accessibilityLabel("Active")
+                    }
+                }
+                Text(manual ? "Automations paused" : model.activeScene.map { "Live · matches \($0.name)" } ?? "Live settings")
                     .font(Typeface.ui(12)).opacity(0.75)
             }
             .foregroundStyle(isSel ? Palette.pickInk : Palette.ink2)
@@ -355,8 +362,17 @@ private struct LiveEditor: View {
         VStack(alignment: .leading, spacing: 24) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("CURRENT").font(Typeface.head(52)).tracking(-0.5)
-                    Text("Changes go straight to the mic.").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                    Text("MANUAL").font(Typeface.head(52)).tracking(-0.5)
+                    if Automations.shared.isManual {
+                        Text("Changes go straight to the mic. Automations are paused until you apply a scene.")
+                            .font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                    } else {
+                        HStack(spacing: 6) {
+                            Text("Changes go straight to the mic.").font(Typeface.ui(12)).foregroundStyle(Palette.ink2)
+                            Button("Pause automations") { Automations.shared.isManual = true }
+                                .buttonStyle(.plain).font(Typeface.ui(12, .semibold)).foregroundStyle(Palette.link)
+                        }
+                    }
                 }
                 Spacer()
                 PrimaryButton(title: "Save as scene", action: onSaveAsScene)

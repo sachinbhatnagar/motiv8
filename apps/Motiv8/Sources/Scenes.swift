@@ -60,6 +60,8 @@ extension AppModel {
 
     func applyScene(_ scene: FfiScene) {
         NoiseCancel.shared.level = scene.noise
+        Automations.shared.isManual = false
+        Automations.shared.lastAppliedSceneId = scene.id
         guard let serial = device?.serial else { return }
         applyingSceneId = scene.id
         let core = self.core
