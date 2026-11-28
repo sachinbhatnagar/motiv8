@@ -116,12 +116,15 @@ final class AppModel {
 
     // Called by the bridge on the main actor.
     fileprivate func upsert(_ snap: DeviceSnapshot) {
+        let isNew = devices[snap.serial] == nil
         devices[snap.serial] = snap
         refreshActiveScene()
+        if isNew { NoiseCancel.shared.refresh() }
     }
     fileprivate func remove(_ serial: String) {
         devices.removeValue(forKey: serial)
         if selectedSerial == serial { selectedSerial = nil }
+        NoiseCancel.shared.refresh()
     }
 }
 

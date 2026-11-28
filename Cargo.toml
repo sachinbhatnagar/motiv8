@@ -15,3 +15,8 @@ rust-version = "1.85"
 # codegen-units = 1 is avoided: with Xcode 27's ld it yields host proc-macro
 # dylibs that fail to load ("mis-aligned LINKEDIT string pool").
 lto = "thin"
+
+# DeepFilterNet must run in real time even in Debug app builds: optimise
+# dependencies (not our own crates) in the dev profile too.
+[profile.dev.package."*"]
+opt-level = 3

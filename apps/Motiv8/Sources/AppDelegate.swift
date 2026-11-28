@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         AppAppearance.apply(UserDefaults.standard.string(forKey: "appearance") ?? "system")
         AppModel.shared.start()
+        NoiseCancel.shared.refresh()
         _ = Updater.shared
         HotkeyCenter.shared.install()
         Automations.shared.start()

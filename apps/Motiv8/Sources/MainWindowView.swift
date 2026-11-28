@@ -381,6 +381,7 @@ private struct LiveEditor: View {
                     }
                 }
             }
+            NoiseField(selection: NoiseCancel.shared.level) { NoiseCancel.shared.level = $0 }
             if !device.isManual {
                 HStack(spacing: 8) {
                     Image(systemName: "lock").font(.system(size: 11)).foregroundStyle(Palette.ink3)
@@ -544,6 +545,7 @@ private struct SceneEditor: View {
                     }
                 }
             }
+            NoiseField(selection: draft.noise) { draft.noise = $0 }
             VStack(alignment: .leading, spacing: 14) {
                 PosterCheck(title: "Set gain", hint: draft.gainSteps == nil ? "keeps whatever the mic is at" : nil,
                             isOn: draft.gainSteps != nil) { on in
@@ -671,6 +673,8 @@ private struct DevicePage: View {
                         PosterCheck(title: "Lock the touch panel", hint: "stops accidental taps", isOn: device.panelLock ?? false) { model.apply(.panelLock(on: $0)) }
                         PosterCheck(title: "Live level on the lights", hint: "LEDs follow your voice", isOn: device.ledMeter ?? false) { model.apply(.ledMeter(on: $0)) }
                         PosterCheck(title: "Dim the lights", hint: "for dark rooms and on camera", isOn: device.ledDim ?? false) { model.apply(.ledDim(on: $0)) }
+                        Rectangle().fill(Palette.seam).frame(height: 1)
+                        Motiv8MicSection()
                         Rectangle().fill(Palette.seam).frame(height: 1)
                         Text("Motiv8").font(Typeface.ui(14, .semibold))
                         PosterCheck(title: "Open at login", isOn: openAtLogin) { on in

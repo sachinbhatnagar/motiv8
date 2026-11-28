@@ -41,6 +41,12 @@ targets:
           if [ "$CONFIGURATION" = "Release" ]; then export MOTIV8_PROFILE=release; else export MOTIV8_PROFILE=debug; fi
           "$SRCROOT/../../scripts/build-core.sh"
         basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Build and embed Motiv8 Mic driver
+        script: |
+          DRIVER_SIGN_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:--}" "$SRCROOT/../../scripts/build-driver.sh"
+          ditto "$SRCROOT/../../build/driver/Motiv8Mic.driver" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Motiv8Mic.driver"
+        basedOnDependencyAnalysis: false
     info:
       path: Resources/Info.plist
       properties:

@@ -34,6 +34,30 @@ fn default_true() -> bool {
     true
 }
 
+/// Noise cancellation strength for the "Motiv8 Mic" virtual input. Not a mic
+/// setting: the app applies it to its own DeepFilterNet pipeline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NoiseLevel {
+    #[default]
+    Off,
+    Light,
+    Medium,
+    Strong,
+}
+
+impl NoiseLevel {
+    /// DeepFilterNet attenuation limit in dB (0 = pass through untouched).
+    pub fn attenuation_db(self) -> f32 {
+        match self {
+            NoiseLevel::Off => 0.0,
+            NoiseLevel::Light => 12.0,
+            NoiseLevel::Medium => 24.0,
+            NoiseLevel::Strong => 100.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Scene {
     pub id: String,
@@ -53,6 +77,10 @@ pub struct Scene {
     pub headphone_volume_db: Option<i16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<AppRef>,
+    /// Noise cancellation for Motiv8 Mic. Missing in files written before it
+    /// existed; built-ins then take their default on load (see `SceneStore::open`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise: Option<NoiseLevel>,
 }
 
 #[derive(Debug, Error)]
@@ -68,6 +96,11 @@ pub enum PresetError {
 }
 
 impl Scene {
+    /// Effective noise cancellation (unset means Off).
+    pub fn noise_level(&self) -> NoiseLevel {
+        self.noise.unwrap_or_default()
+    }
+
     /// Settings in the order the mic needs them: mode first (it reloads its
     /// DSP), then Manual-only values, then monitoring.
     pub fn settings(&self) -> Vec<Setting> {
@@ -138,6 +171,7 @@ impl Scene {
             monitor_mix: s.monitor_mix.map(MonitorMix::position).unwrap_or(13),
             headphone_volume_db: s.headphone_volume_db,
             apps: Vec::new(),
+            noise: None,
         }
     }
 
@@ -208,6 +242,7 @@ pub fn built_in() -> Vec<Scene> {
         monitor_mix: mix,
         headphone_volume_db: None,
         apps: Vec::new(),
+        noise: None,
     };
     let app = |bundle_id: &str, name: &str| AppRef {
         bundle_id: bundle_id.into(),
@@ -219,10 +254,12 @@ pub fn built_in() -> Vec<Scene> {
             eq: Some(Eq::PresenceBoost),
             compressor: Some(Compressor::Medium),
             limiter: Some(true),
+            noise: Some(NoiseLevel::Light),
             ..scene("podcast", "Podcast", Mode::Manual, 13)
         },
         Scene {
             apps: vec![app("com.obsproject.obs-studio", "OBS")],
+            noise: Some(NoiseLevel::Medium),
             ..scene(
                 "streaming",
                 "Streaming",
@@ -230,9 +267,13 @@ pub fn built_in() -> Vec<Scene> {
                 18,
             )
         },
-        scene("video", "Video", auto(Position::Far, Tone::Bright), 13),
+        Scene {
+            noise: Some(NoiseLevel::Medium),
+            ..scene("video", "Video", auto(Position::Far, Tone::Bright), 13)
+        },
         Scene {
             apps: vec![app("us.zoom.xos", "Zoom")],
+            noise: Some(NoiseLevel::Strong),
             ..scene(
                 "meetings",
                 "Meetings",
@@ -244,6 +285,7 @@ pub fn built_in() -> Vec<Scene> {
             eq: Some(Eq::Flat),
             compressor: Some(Compressor::Heavy),
             limiter: Some(true),
+            noise: Some(NoiseLevel::Off),
             ..scene("voice-over", "Voice-over", Mode::Manual, 8)
         },
     ]
@@ -304,7 +346,26 @@ impl SceneStore {
     pub fn open(dir: impl AsRef<Path>) -> Result<Self, PresetError> {
         let path = dir.as_ref().join("scenes.json");
         let scenes = match fs::read_to_string(&path) {
-            Ok(text) => parse(&text)?,
+            Ok(text) => {
+                let mut scenes = parse(&text)?;
+                // Scenes saved before noise cancellation existed: built-ins pick
+                // up their default level once, user scenes stay Off.
+                let defaults = built_in();
+                let mut migrated = false;
+                for scene in scenes.iter_mut().filter(|s| s.noise.is_none()) {
+                    let level = defaults
+                        .iter()
+                        .find(|d| d.id == scene.id)
+                        .and_then(|d| d.noise)
+                        .unwrap_or_default();
+                    scene.noise = Some(level);
+                    migrated = true;
+                }
+                if migrated {
+                    write_atomic(&path, &scenes)?;
+                }
+                scenes
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 let seeded = built_in();
                 write_atomic(&path, &seeded)?;
@@ -402,6 +463,28 @@ mod tests {
         assert!(dir.join("scenes.json").exists());
         let again = SceneStore::open(&dir).unwrap();
         assert_eq!(again.list(), store.list());
+    }
+
+    #[test]
+    fn noise_defaults_and_migration_of_older_files() {
+        let levels: Vec<_> = built_in().iter().map(Scene::noise_level).collect();
+        use NoiseLevel::*;
+        assert_eq!(levels, vec![Light, Medium, Medium, Strong, Off]);
+        // A file from before noise cancellation: built-ins get defaults, user scenes Off.
+        let dir = temp_dir("noise");
+        let mut old: Vec<Scene> = built_in();
+        let mut mine = old[0].clone();
+        mine.id = "scene-mine".into();
+        mine.name = "Mine".into();
+        old.push(mine);
+        old.iter_mut().for_each(|s| s.noise = None);
+        write_atomic(&dir.join("scenes.json"), &old).unwrap();
+        let store = SceneStore::open(&dir).unwrap();
+        assert_eq!(store.get("meetings").unwrap().noise, Some(Strong));
+        assert_eq!(store.get("scene-mine").unwrap().noise, Some(Off));
+        let text = fs::read_to_string(dir.join("scenes.json")).unwrap();
+        assert!(text.contains(r#""noise": "strong""#), "{text}");
+        assert_eq!(NoiseLevel::Light.attenuation_db(), 12.0);
     }
 
     #[test]

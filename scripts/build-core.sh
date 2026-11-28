@@ -35,6 +35,9 @@ cargo run -q -p uniffi-bindgen -- generate \
 cp "$OUT/swift/"*.swift "$GEN/"
 cp "$OUT/swift/"*.h "$HDR/"
 cp "$OUT/swift/"*.modulemap "$HDR/module.modulemap"
+# Hand-written C surface for the realtime denoiser, imported in Swift as M8Denoise.
+cp "$ROOT/crates/motiv8-ffi/include/m8denoise.h" "$HDR/"
+printf '\nmodule M8Denoise {\n    header "m8denoise.h"\n    export *\n}\n' >> "$HDR/module.modulemap"
 
 xcodebuild -create-xcframework \
   -library "$OUT/universal/libmotiv8_ffi.a" -headers "$HDR" \

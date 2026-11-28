@@ -59,6 +59,7 @@ extension AppModel {
     }
 
     func applyScene(_ scene: FfiScene) {
+        NoiseCancel.shared.level = scene.noise
         guard let serial = device?.serial else { return }
         applyingSceneId = scene.id
         let core = self.core
@@ -98,8 +99,9 @@ extension AppModel {
 
     /// The mic's current settings as a new, unsaved scene (empty id).
     func captureCurrent(named name: String) -> FfiScene? {
-        guard let serial = device?.serial else { return nil }
-        return try? core.captureScene(serial: serial, name: name)
+        guard let serial = device?.serial, var scene = try? core.captureScene(serial: serial, name: name) else { return nil }
+        scene.noise = NoiseCancel.shared.level
+        return scene
     }
 
     func nextSceneName() -> String {
@@ -112,7 +114,9 @@ extension AppModel {
         }
     }
 
+    /// The core matches mic settings; noise cancellation lives in the app, so it's checked here.
     func refreshActiveScene() {
-        activeSceneId = device.flatMap { core.activeSceneId(serial: $0.serial) }
+        let id = device.flatMap { core.activeSceneId(serial: $0.serial) }
+        activeSceneId = scenes.first { $0.id == id && $0.noise == NoiseCancel.shared.level }?.id
     }
 }

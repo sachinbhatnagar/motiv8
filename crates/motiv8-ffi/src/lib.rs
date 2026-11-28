@@ -8,7 +8,7 @@ use motiv8_core::device::{
     Compressor, Eq, Gain, Mode, MonitorMix, Mv7State, Position, Setting, Tone,
 };
 use motiv8_core::manager::{HidBackend, Manager, ManagerEvent};
-use motiv8_core::presets::{AppRef, PresetError, Scene, SceneStore};
+use motiv8_core::presets::{AppRef, NoiseLevel, PresetError, Scene, SceneStore};
 use motiv8_core::protocol::DeviceError;
 use motiv8_core::session::{Session, SessionError};
 use motiv8_core::sim::SimBackend;
@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 uniffi::setup_scaffolding!();
+
+pub mod denoise;
 
 /// Version of the Rust core, shown in About.
 #[uniffi::export]
@@ -51,6 +53,39 @@ pub enum FfiEq {
     HighPass,
     PresenceBoost,
     HighPassAndPresenceBoost,
+}
+
+/// Noise cancellation strength for Motiv8 Mic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiNoise {
+    Off,
+    Light,
+    Medium,
+    Strong,
+}
+
+/// DeepFilterNet attenuation limit for a level, in dB (0 = untouched).
+#[uniffi::export]
+pub fn noise_attenuation_db(level: FfiNoise) -> f32 {
+    noise_in(level).attenuation_db()
+}
+
+fn noise_in(n: FfiNoise) -> NoiseLevel {
+    match n {
+        FfiNoise::Off => NoiseLevel::Off,
+        FfiNoise::Light => NoiseLevel::Light,
+        FfiNoise::Medium => NoiseLevel::Medium,
+        FfiNoise::Strong => NoiseLevel::Strong,
+    }
+}
+
+fn noise_out(n: NoiseLevel) -> FfiNoise {
+    match n {
+        NoiseLevel::Off => FfiNoise::Off,
+        NoiseLevel::Light => FfiNoise::Light,
+        NoiseLevel::Medium => FfiNoise::Medium,
+        NoiseLevel::Strong => FfiNoise::Strong,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -106,6 +141,7 @@ pub struct FfiScene {
     pub monitor_mix: u8,
     pub headphone_volume_db: Option<i16>,
     pub apps: Vec<FfiAppRef>,
+    pub noise: FfiNoise,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, uniffi::Enum)]
@@ -434,6 +470,7 @@ fn scene_out(s: &Scene) -> FfiScene {
                 enabled: a.enabled,
             })
             .collect(),
+        noise: noise_out(s.noise_level()),
     }
 }
 
@@ -457,6 +494,7 @@ fn scene_in(s: FfiScene) -> Scene {
                 enabled: a.enabled,
             })
             .collect(),
+        noise: Some(noise_in(s.noise)),
     }
 }
 
