@@ -38,6 +38,8 @@ cd "$ROOT/apps/Motiv8"
 xcodegen generate -q
 
 step "Archive $VERSION ($BUILD_NUMBER), universal"
+# Never let an old archive stand in for a failed one.
+rm -rf "$OUT/Motiv8.xcarchive" "$OUT/export"
 SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual)
 if [[ "$MODE" != "--adhoc" ]]; then
   SIGN_ARGS=(CODE_SIGN_IDENTITY="Developer ID Application" CODE_SIGN_STYLE=Manual

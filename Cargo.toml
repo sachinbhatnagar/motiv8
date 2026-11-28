@@ -20,3 +20,10 @@ lto = "thin"
 # dependencies (not our own crates) in the dev profile too.
 [profile.dev.package."*"]
 opt-level = 3
+
+# Proc-macros and build scripts: Xcode 27's ld emits host dylibs that fail to
+# load ("mis-aligned LINKEDIT") when they are optimised. Keep them at opt-level 0.
+[profile.release.build-override]
+opt-level = 0
+codegen-units = 256
+debug = true
