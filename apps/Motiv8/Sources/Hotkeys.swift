@@ -64,9 +64,9 @@ enum MuteBehaviour: String, Codable, CaseIterable {
 final class HotkeySettings {
     static let shared = HotkeySettings()
 
-    var muteShortcut: Shortcut? { didSet { save(); HotkeyCenter.shared.reload() } }
+    var muteShortcut: Shortcut? { didSet { save(); reloadHotkeys() } }
     var behaviour: MuteBehaviour = .toggle { didSet { save(); behaviourChanged() } }
-    var sceneShortcuts: [String: Shortcut] = [:] { didSet { save(); HotkeyCenter.shared.reload() } }
+    var sceneShortcuts: [String: Shortcut] = [:] { didSet { save(); reloadHotkeys() } }
     var showBadge = true { didSet { save() } }
     var playClick = false { didSet { save() } }
     var muteOnLock = true { didSet { save() } }
@@ -107,6 +107,13 @@ final class HotkeySettings {
                        showBadge: showBadge, playClick: playClick, muteOnLock: muteOnLock,
                            allowURLControl: allowURLControl)
         if let data = try? JSONEncoder().encode(s) { UserDefaults.standard.set(data, forKey: "hotkeys") }
+    }
+
+    /// Skipped during init: @Observable routes init assignments through didSet, and
+    /// reload() reads `shared`, which would re-enter the static initializer and trap.
+    private func reloadHotkeys() {
+        guard !loading else { return }
+        HotkeyCenter.shared.reload()
     }
 
     /// Push to talk rests muted: switching to it mutes right away.
