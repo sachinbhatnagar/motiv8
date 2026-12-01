@@ -7,6 +7,14 @@
     <language>en</language>
     <!-- items -->
     <item>
+      <title>Version 0.1.1</title>
+      <pubDate>Tue, 01 Dec 2026 10:41:22 +0000</pubDate>
+      <sparkle:version>51</sparkle:version>
+      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/sachinbhatnagar/motiv8/releases/download/v0.1.1/Motiv8-0.1.1.pkg" sparkle:installationType="package" sparkle:edSignature="KRrbbBj2qhL0D58HXdo74/0GgSID0TL3VYp3A2Zo7aqN2SDjsJK0t0rwTXFMj0DgJrUwTXSEPWSmqwutIsMbCg==" length="17598805" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.1.0</title>
       <pubDate>Sat, 28 Nov 2026 12:28:37 +0000</pubDate>
       <sparkle:version>46</sparkle:version>
