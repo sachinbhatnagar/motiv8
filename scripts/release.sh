@@ -170,7 +170,12 @@ fi
 step "Notarize and staple"
 xcrun notarytool submit "$PKG" --keychain-profile motiv8-notary --wait
 xcrun stapler staple "$PKG"
-spctl -a -vvv -t install "$PKG" 2>&1 | grep -q "Notarized Developer ID" || die "Gatekeeper did not accept the package"
+# Gatekeeper can lag a few seconds behind a fresh staple, so retry briefly.
+for try in 1 2 3 4 5 6; do
+  spctl -a -vvv -t install "$PKG" 2>&1 | grep -q "Notarized Developer ID" && break
+  [[ $try == 6 ]] && die "Gatekeeper did not accept the package"
+  sleep 10
+done
 
 step "Sparkle signature"
 SIGN_UPDATE="$(find "$DD/SourcePackages/artifacts" -name sign_update -type f | head -1)"
